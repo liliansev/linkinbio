@@ -13,11 +13,11 @@ const ENV = { CREEM_API_KEY: 'creem_test_x', CREEM_WEBHOOK_SECRET: 'whsec_test' 
 
 test.beforeEach(() => { db.fermer(); });
 
-/** Un compte qui a accepté les CGU, à l'essai de Pro (comme à l'inscription), et une clé. */
+/** Un compte qui a accepté les CGU, à l'essai de Pro (comme à l'inscription avant la carte demandée), et une clé. */
 function compteAvecCle(pseudo: string, o: { ecriture?: boolean; gratuit?: boolean } = {}) {
   const c = db.creerCompte(`${pseudo}@exemple.fr`, pseudo);
   db.accepterCgu(c.id, VERSION_CGU);
-  if (o.gratuit) db.retirerEssai(c.id);
+  if (!o.gratuit) db.base().prepare('UPDATE comptes SET essai_jusqu = ? WHERE id = ?').run(Date.now() + 14 * 86_400_000, c.id);
   const neuve = nouvelleCle();
   db.ajouterCleApi(c.id, { nom: 'Test', hash: neuve.hash, debut: neuve.debut, ecriture: o.ecriture ?? true });
   return { id: c.id, cle: neuve.cle };

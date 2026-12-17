@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import { Icone } from '../components/Icone.tsx';
-import { ESSAI_JOURS, FONCTIONS, OFFRES, OFFRES_EN, PLANS, PLANS_PAYANTS, PLAN_ESSAI, avantage, economie, montant, nomOffre, parMoisAnnuel, rang } from '../lib/abonnement.ts';
+import { ESSAI_CARTE_JOURS, FONCTIONS, OFFRES, OFFRES_EN, PLANS, PLANS_PAYANTS, avantage, economie, montant, nomOffre, parMoisAnnuel, rang } from '../lib/abonnement.ts';
 import { CONTACT_LEGAL } from '../lib/legal.ts';
 import { cheminLegal } from '../lib/legal-en.ts';
 import { LIEN_SOURCE, NOM_EDITEUR } from '../lib/instance.ts';
@@ -46,7 +46,7 @@ const traduire = (langue: Langue) => (s: string) => (langue === 'en' && TR[s]) |
 /** Le nom d'une ligne du tableau : un mot de cette section ou un avantage d'offre. */
 const nomLigne = (nom: string, langue: Langue) => (langue === 'en' && TR[nom]) || avantage(nom, langue);
 /** Les questions qu'on lit d'abord, en anglais. */
-const ESSENTIELLES_EN = ['What is Hopla', 'Is it really free', 'How long does it take', 'When will I get', 'What will my address be', QUESTION_LINKTREE.en, 'Are my visitors tracked'];
+const ESSENTIELLES_EN = ['What is Hopla', 'How much does it cost', 'How long does it take', 'When will I get', 'What will my address be', QUESTION_LINKTREE.en, 'Are my visitors tracked'];
 
 /* 09 · Les prix ; 10 · les questions ; 11 · le dernier appel et le pied de page. */
 
@@ -126,14 +126,17 @@ const TABLEAU: { groupe: string; lignes: LigneTableau[] }[] = [
     { nom: 'Redirection, clics suivis jusqu’à ton site', fonction: 'utm' },
   ] },
 ];
-const EN_VENTE = PLANS.filter(plan => OFFRES[plan].enVente);
+/** Les offres que le tableau compare : `valeurs` d'une ligne suit cet ordre, Gratuit compris (ses anciennes pages). */
+const COMPAREES = PLANS.filter(plan => OFFRES[plan].enVente);
+/** Depuis le 17 décembre 2026, une inscription choisit une offre payante (carte demandée, 7 jours offerts) : plus de Gratuit à l'accueil. */
+const EN_VENTE = PLANS_PAYANTS.filter(plan => OFFRES[plan].enVente);
 /** Le visage de chaque offre, celui de sa carte au-dessus. */
 const VISAGE = { gratuit: 'camille', starter: 'ines', pro: 'nadia', premium: 'nadia' } as const;
 
 function Case({ ligne, plan }: { ligne: LigneTableau; plan: Plan }) {
   const l = useL();
   const tr = traduire(useLangue());
-  if (ligne.valeurs) return <td role="cell">{tr(ligne.valeurs[EN_VENTE.indexOf(plan)])}</td>;
+  if (ligne.valeurs) return <td role="cell">{tr(ligne.valeurs[COMPAREES.indexOf(plan)])}</td>;
   const inclus = !ligne.fonction || rang(plan) >= rang(FONCTIONS[ligne.fonction]);
   return inclus
     ? <td role="cell"><Icone nom="coche" taille={20} className="hl-tableau-oui" /><span className="hl-cache">{l('Inclus', 'Included')}</span></td>
@@ -163,8 +166,8 @@ function TableauOffres({ periode, reserver, action }: { periode: Periode; reserv
             {EN_VENTE.map(plan => (
               <th key={plan} scope="col" role="columnheader" className={plan === 'pro' ? 'hl-tableau-pro' : ''}>
                 <span className="hl-tableau-offre"><Avatar profil={VISAGE[plan]} />{nomOffre(plan, langue)}</span>
-                <span className="hl-tableau-prix"><b>{euros(OFFRES[plan].prix[periode])}</b> {plan === 'gratuit' ? l('pour toujours', 'forever') : periode === 'an' ? l('par an', 'per year') : l('par mois', 'per month')}</span>
-                {plan === PLAN_ESSAI && <span className="hl-tableau-essai">{l(`${ESSAI_JOURS} jours offerts`, `${ESSAI_JOURS}-day free trial`)}</span>}
+                <span className="hl-tableau-prix"><b>{euros(OFFRES[plan].prix[periode])}</b> {periode === 'an' ? l('par an', 'per year') : l('par mois', 'per month')}</span>
+                <span className="hl-tableau-essai">{l(`${ESSAI_CARTE_JOURS} jours offerts`, `${ESSAI_CARTE_JOURS}-day free trial`)}</span>
               </th>
             ))}
           </tr>
@@ -311,32 +314,25 @@ export function Prix() {
       </div>
       <p className="hl-cache" aria-live="polite">{annonce}</p>
       <div className="hl-offres">
-        {PLANS.filter(plan => OFFRES[plan].enVente).map((plan, i) => {
+        {EN_VENTE.map((plan, i) => {
           const o = OFFRES[plan];
-          const avant = i ? nomOffre(PLANS[i - 1], langue) : null;
+          const avant = i ? nomOffre(EN_VENTE[i - 1], langue) : null;
           return (
             <article key={plan} className={`hl-offre hl-entre ${plan === 'pro' ? 'hl-offre-pro' : ''}`} style={{ '--d': `${i * 60}ms` } as CSSProperties}>
-              <div className="hp-offre-personne"><Avatar profil={plan === 'gratuit' ? 'camille' : plan === 'starter' ? 'ines' : 'nadia'} /><span>{plan === 'gratuit' ? l('Pour partager ce que tu fais', 'To share what you do') : plan === 'starter' ? l('Pour affirmer ton univers', 'To make it unmistakably yours') : l('Pour une page qui travaille avec toi', 'For a page that works with you')}</span></div>
+              <div className="hp-offre-personne"><Avatar profil={plan === 'starter' ? 'ines' : 'nadia'} /><span>{plan === 'starter' ? l('Pour affirmer ton univers', 'To make it unmistakably yours') : l('Pour une page qui travaille avec toi', 'For a page that works with you')}</span></div>
               <div className="hl-offre-tete">
                 <h3 className="hl-h3">{nomOffre(plan, langue)}</h3>
                 {plan === 'pro' && <span className="hl-offre-badge">{l('Conseillé', 'Recommended')}</span>}
                 {!o.enVente && <span className="hl-offre-badge hl-offre-badge-pale">{l('Bientôt', 'Coming soon')}</span>}
               </div>
-              {plan === 'gratuit' ? (
-                <div>
-                  <p className="hl-prix"><b>{euros(0)}</b></p>
-                  <p className="hl-gris hl-petit hl-prix-an">{l('Pour toujours, sans carte bancaire', 'Forever, no credit card')}</p>
-                </div>
-              ) : (
-                <div>
-                  {/* À l'année, le prix qu'on paie en grand ; ce qu'il fait par mois vient dessous. */}
-                  <p className="hl-prix"><b key={periode} className="hl-prix-glisse">{euros(o.prix[periode])}</b> <span className="hl-gris">{periode === 'an' ? l('par an', 'per year') : l('par mois', 'per month')}</span></p>
-                  <p className="hl-gris hl-petit hl-prix-an">{periode === 'an' ? l(<>Au lieu de <s>{euros(o.prix.mois * 12)}</s>, soit {euros(parMoisAnnuel(plan))} par mois</>, <>Instead of <s>{euros(o.prix.mois * 12)}</s>, that’s {euros(parMoisAnnuel(plan))} per month</>) : l('Sans engagement', 'Cancel anytime')}</p>
-                </div>
-              )}
+              <div>
+                {/* À l'année, le prix qu'on paie en grand ; ce qu'il fait par mois vient dessous. */}
+                <p className="hl-prix"><b key={periode} className="hl-prix-glisse">{euros(o.prix[periode])}</b> <span className="hl-gris">{periode === 'an' ? l('par an', 'per year') : l('par mois', 'per month')}</span></p>
+                <p className="hl-gris hl-petit hl-prix-an">{periode === 'an' ? l(<>Au lieu de <s>{euros(o.prix.mois * 12)}</s>, soit {euros(parMoisAnnuel(plan))} par mois</>, <>Instead of <s>{euros(o.prix.mois * 12)}</s>, that’s {euros(parMoisAnnuel(plan))} per month</>) : l('Sans engagement', 'Cancel anytime')}</p>
+              </div>
               <p className="hl-offre-phrase">{langue === 'en' ? OFFRES_EN[plan].phrase : o.phrase}</p>
               <ul id={`offre-${plan}`} data-ouvert="">
-                {avant && <li className="hl-offre-avant">{l(`Tout ${avant}, et :`, `Everything in ${avant}, plus:`)}</li>}
+                <li className="hl-offre-avant">{avant ? l(`Tout ${avant}, et :`, `Everything in ${avant}, plus:`) : l('Ta page selon le réseau, les vingt-quatre thèmes, et :', 'Your page by network, all twenty-four themes, plus:')}</li>
                 {(EN_AVANT[plan] ?? o.avantages).map(g => <Avantage key={g} g={g} />)}
               </ul>
               {EN_AVANT[plan] && (
@@ -345,12 +341,12 @@ export function Prix() {
                   <ul data-ouvert="">{o.avantages.filter(g => !EN_AVANT[plan]?.includes(g)).map(g => <Avantage key={g} g={g} />)}</ul>
                 </details>
               )}
-              {/* Un seul geste, un seul mot (critique du 27 octobre 2026) : toutes les cartes créent la page, qui commence
-                  par l'essai de Pro ; seule l'offre conseillée a le bouton plein. La ligne dessous dit ce que la carte change. */}
+              {/* Un seul geste, un seul mot (critique du 27 octobre 2026) : toutes les cartes créent la page, qui attend
+                  son offre et ses jours offerts ; seule l'offre conseillée a le bouton plein. La ligne dessous dit ce que la carte change. */}
               {!envoye && o.enVente && (
                 <div className="hp-offre-action">
-                  <a href="#reserver" className={`hl-btn ${plan === PLAN_ESSAI ? '' : 'hl-btn-contour'}`} onClick={ev => reserver(ev, plan)}>{libelle}</a>
-                  <p>{plan === 'gratuit' ? l('En ligne pour toujours, sans carte bancaire.', 'Online forever, no credit card.') : plan === PLAN_ESSAI ? l(`${ESSAI_JOURS} jours offerts, sans carte bancaire.`, `${ESSAI_JOURS}-day free trial, no credit card.`) : l(`${ESSAI_JOURS} jours de ${OFFRES[PLAN_ESSAI].nom} offerts, puis ${o.nom}.`, `${ESSAI_JOURS} days of ${nomOffre(PLAN_ESSAI, langue)} free, then ${nomOffre(plan, langue)}.`)}</p>
+                  <a href="#reserver" className={`hl-btn ${plan === 'pro' ? '' : 'hl-btn-contour'}`} onClick={ev => reserver(ev, plan)}>{libelle}</a>
+                  <p>{l(`${ESSAI_CARTE_JOURS} jours offerts, puis ${euros(o.prix[periode])} ${periode === 'an' ? 'par an' : 'par mois'}.`, `${ESSAI_CARTE_JOURS}-day free trial, then ${euros(o.prix[periode])} ${periode === 'an' ? 'a year' : 'a month'}.`)}</p>
                 </div>
               )}
             </article>
@@ -360,7 +356,7 @@ export function Prix() {
       </div>
       <TableauOffres periode={periode} reserver={reserver} action={plan => envoye || !OFFRES[plan].enVente ? null : l('Choisir', 'Choose')} />
       </>}
-      {!serveur && <p className="hl-gris hl-petit hp-prix-note">{l(<>Prix TTC. Ta page commence par {ESSAI_JOURS} jours de {OFFRES[PLAN_ESSAI].nom} offerts, sans carte bancaire&nbsp;; ensuite elle reste en ligne en Gratuit, ou tu prends une offre depuis tes réglages. Résiliable à tout moment&nbsp;: l’offre reste jusqu’à la fin de la période payée.</>, <>Prices include VAT. Your page starts with {ESSAI_JOURS} days of {nomOffre(PLAN_ESSAI, langue)} for free, no credit card; after that it stays online on Free, or you pick a plan from your settings. Cancel anytime: your plan stays active until the end of the paid period.</>)}</p>}
+      {!serveur && <p className="hl-gris hl-petit hp-prix-note">{l(<>Prix TTC. Chaque offre commence par {ESSAI_CARTE_JOURS} jours offerts. Nous demandons ta carte à l’inscription pour garder Hopla sans faux comptes&nbsp;: rien n’est prélevé avant la fin de l’essai, et tu peux résilier d’ici là depuis tes réglages. Ensuite, résiliable à tout moment&nbsp;: l’offre reste jusqu’à la fin de la période payée.</>, <>Prices include VAT. Every plan starts with a {ESSAI_CARTE_JOURS}-day free trial. We ask for your card at sign-up to keep Hopla free of fake accounts: nothing is charged before the trial ends, and you can cancel before then from your settings. After that, cancel anytime: your plan stays active until the end of the paid period.</>)}</p>}
     </section>
   );
 }
@@ -377,7 +373,7 @@ function Avantage({ g, texte }: { g: string; texte?: string }) {
 }
 
 /** Les six questions qu'on lit d'abord (26 octobre 2026 : onze à la suite allongeaient trop la page). */
-const ESSENTIELLES = ['C’est quoi, Hopla', 'C’est vraiment gratuit', 'Combien de temps', 'Quand aurai-je', 'Quelle sera mon adresse', QUESTION_LINKTREE.fr, 'Mes visiteurs sont-ils pistés'];
+const ESSENTIELLES = ['C’est quoi, Hopla', 'Combien ça coûte', 'Combien de temps', 'Quand aurai-je', 'Quelle sera mon adresse', QUESTION_LINKTREE.fr, 'Mes visiteurs sont-ils pistés'];
 
 const essentielle = ([q]: [string, string]) => [...ESSENTIELLES, ...ESSENTIELLES_EN].some(e => q.startsWith(e));
 

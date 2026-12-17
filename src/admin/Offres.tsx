@@ -72,9 +72,13 @@ interface ProprietesOffres {
   ouvrirPortail?: () => Promise<string>;
   /** Ouvrir directement sur « Repasser en Gratuit » (depuis « Résilier mon abonnement »). */
   resiliation?: boolean;
+  /** Les jours offerts avant le premier paiement d'un nouvel abonnement (l'essai des produits Creem), 0 sans essai. */
+  joursOfferts?: number;
+  /** Un compte d'après la carte à l'inscription (17 décembre 2026) : pas de Gratuit à choisir, une offre à prendre. */
+  sansGratuit?: boolean;
 }
 
-export function FenetreOffres({ onFermer, abonnement, enVente, pour, vers, apresAchat, ouvrirPaiement, avantDePartir, apercu, resilier, ouvrirPortail, resiliation }: ProprietesOffres) {
+export function FenetreOffres({ onFermer, abonnement, enVente, pour, vers, apresAchat, ouvrirPaiement, avantDePartir, apercu, resilier, ouvrirPortail, resiliation, joursOfferts = 0, sansGratuit = false }: ProprietesOffres) {
   const { L, tr, dl, dc, nm } = useMots();
   const grand = useGrandEcran();
   // L'offre de la page hors essai (une offre offerte peut passer devant l'abonnement), et celle qu'on paie, que Creem change
@@ -93,11 +97,14 @@ export function FenetreOffres({ onFermer, abonnement, enVente, pour, vers, apres
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const idTitre = useId();
+  const plans: readonly Plan[] = sansGratuit ? PLANS.filter(p => p !== 'gratuit') : PLANS;
+  // Les jours offerts valent pour un nouvel abonnement, jamais pour un changement d'offre.
+  const offerts = paye && !resilie ? 0 : joursOfferts;
 
   const vendable = (p: Plan): p is PlanPayant => p !== 'gratuit' && OFFRES[p].enVente && enVente.includes(p);
   const cible: Plan | null = pour ? FONCTIONS[pour] : vers ?? null;
   // Sans fonction demandée, l'offre juste au-dessus de la sienne passe devant.
-  const miseEnAvant: Plan | null = cible ?? (resilie ? null : PLANS.find(p => rang(p) > rang(actuelle) && vendable(p)) ?? null);
+  const miseEnAvant: Plan | null = cible ?? (resilie ? null : plans.find(p => rang(p) > rang(actuelle) && vendable(p)) ?? null);
   // Les mois offerts de l'annuel, les moins généreux des offres en vente ; aucune en vente, la bascule n'en promet pas.
   const enVenteIci = PLANS.filter(vendable);
   const mois = enVenteIci.length ? Math.min(...enVenteIci.map(p => moisOfferts(p))) : 0;
@@ -120,7 +127,7 @@ export function FenetreOffres({ onFermer, abonnement, enVente, pour, vers, apres
     // Une offre résiliée court jusqu'à sa fin : on en reprend une ensuite.
     if (resilie) return { bouton: false, texte: abonnement.finPeriode ? tr(`Après le ${dc(abonnement.finPeriode)}`, `After ${dc(abonnement.finPeriode)}`) : tr('Après ta résiliation', 'After your cancellation') };
     if (p === payee) return { bouton: true, texte: periode === 'an' ? tr('Passer à l’annuel', 'Switch to yearly') : tr('Passer au mensuel', 'Switch to monthly'), plan: p };
-    return { bouton: true, texte: tr(`Passer en ${nm(p)}`, `Upgrade to ${nm(p)}`), plan: p };
+    return { bouton: true, texte: sansGratuit ? tr(`Choisir ${nm(p)}`, `Choose ${nm(p)}`) : tr(`Passer en ${nm(p)}`, `Upgrade to ${nm(p)}`), plan: p };
   }
   // Une seule étiquette, celle de l'offre qui débloque la fonction d'où l'on vient : « Ton offre » et « Bientôt » redisaient
   // le bouton (« Ton offre actuelle », « Bientôt disponible »), retirés le 24 octobre 2026 (critique série 2).
@@ -129,6 +136,7 @@ export function FenetreOffres({ onFermer, abonnement, enVente, pour, vers, apres
   const note = resilie && abonnement.finPeriode
     ? tr(`Ton offre ${nm(payee)} s’arrête le ${dl(abonnement.finPeriode)}${offert ? `, et ${offert}.` : ' : tu pourras en prendre une autre ensuite.'}`, `Your ${nm(payee)} plan ends on ${dl(abonnement.finPeriode)}${offert ? `, and ${offert}.` : ': you can pick another one after that.'}`)
     : offert ? tr(`${offert}. Prix TTC, paiement chez Creem.`, `${offert}. Prices include tax, payment with Creem.`)
+      : offerts ? tr(`${offerts} jours offerts sur chaque offre : ta carte est demandée chez Creem, rien n’est prélevé avant le ${dl(Date.now() + offerts * 86_400_000)}, et tu peux résilier d’ici là. Prix TTC.`, `${offerts} days free on every plan: Creem asks for your card, nothing is charged before ${dl(Date.now() + offerts * 86_400_000)}, and you can cancel before then. Prices include tax.`)
       : essai ? tr(`Ton essai ${nm(PLAN_ESSAI)} court jusqu’au ${dl(essai)}, puis ta page passe en ${nm(actuelle)}. Prix TTC, paiement chez Creem.`, `Your ${nm(PLAN_ESSAI)} trial runs until ${dl(essai)}, then your page moves to ${nm(actuelle)}. Prices include tax, payment with Creem.`)
         : tr('Prix TTC. Paiement sécurisé chez Creem, résiliable à tout moment.', 'Prices include tax. Secure payment with Creem, cancel anytime.');
 
@@ -165,35 +173,36 @@ export function FenetreOffres({ onFermer, abonnement, enVente, pour, vers, apres
   }
 
   return (
-    <Feuille ouverte large nue titre={choix === 'gratuit' ? tr('Repasser en Gratuit', 'Switch to Free') : choix ? tr(`Passer en ${nm(choix)}`, `Upgrade to ${nm(choix)}`) : tr('Les offres', 'Plans')} onFermer={onFermer}>
+    <Feuille ouverte large nue titre={choix === 'gratuit' ? (sansGratuit ? tr('Résilier mon abonnement', 'Cancel my subscription') : tr('Repasser en Gratuit', 'Switch to Free')) : choix ? (sansGratuit ? tr(`Choisir ${nm(choix)}`, `Choose ${nm(choix)}`) : tr(`Passer en ${nm(choix)}`, `Upgrade to ${nm(choix)}`)) : sansGratuit ? tr('Choisis ton offre', 'Choose your plan') : tr('Les offres', 'Plans')} onFermer={onFermer}>
       {fermer => choix === 'gratuit' && resilier ? (
         <RepasserGratuit abonnement={abonnement} grand={grand} id={idTitre} retour={() => setChoix(null)} fermer={() => fermer()} resilier={resilier} ouvrirPortail={abonnement.portail ? ouvrirPortail : undefined} />
       ) : choix && choix !== 'gratuit' ? (
-        <Recapitulatif plan={choix} periode={periode} setPeriode={setPeriode} abonnement={abonnement} grand={grand} id={idTitre} mois={moisOfferts(choix)}
+        <Recapitulatif plan={choix} periode={periode} setPeriode={setPeriode} abonnement={abonnement} grand={grand} id={idTitre} mois={moisOfferts(choix)} offerts={offerts} sansGratuit={sansGratuit}
           retour={() => setChoix(null)} fermer={() => fermer()} payer={payer} envoi={envoi} erreur={erreur} apercu={apercu} />
       ) : (
         <div className="adm-offres" aria-labelledby={idTitre}>
           <header className="adm-offres-tete">
-            <h2 id={idTitre} className="adm-offres-titre">{tr('Les offres', 'Plans')}</h2>
+            <h2 id={idTitre} className="adm-offres-titre">{sansGratuit ? tr('Choisis ton offre', 'Choose your plan') : tr('Les offres', 'Plans')}</h2>
             {grand && <span className="flex-1" />}
+            {grand && offerts > 0 && <span className="adm-offres-badge" data-gain>{tr(`${offerts} jours offerts`, `${offerts} days free`)}</span>}
             {grand && mois > 0 && <span className="adm-offres-badge" data-gain>{tr(`${mois} mois offerts`, `${mois} months free`)}</span>}
             {grand && <Periodes periode={periode} onChange={setPeriode} />}
             <button type="button" onClick={() => fermer()} className={`${classeBouton.icone} ml-auto lg:ml-1.5`} aria-label={tr('Fermer', 'Close')}><Icone nom="ui-fermer" taille={18} /></button>
           </header>
           {grand ? (
             <div className="adm-offres-corps">
-              <div className="adm-offres-grille">
-                {PLANS.map(p => (
+              <div className="adm-offres-grille" data-sans-gratuit={sansGratuit || undefined}>
+                {plans.map(p => (
                   <CarteOffre key={p} id={`${idTitre}-${p}`} plan={p} periode={periode} badge={badge(p)} mis={p === miseEnAvant} pour={pour}
-                    geste={geste(p)} onChoisir={choisir} />
+                    geste={geste(p)} onChoisir={choisir} sansGratuit={sansGratuit} />
                 ))}
               </div>
               <p className="adm-offres-note">{note}</p>
             </div>
           ) : (
-            <OffresMobile id={idTitre} periode={periode} setPeriode={setPeriode} mois={mois} depart={miseEnAvant ?? actuelle}
-              carte={(p, mis) => <CarteOffre id={`${idTitre}-${p}`} plan={p} periode={periode} badge={badge(p)} mis={mis} pour={pour} panneau />}
-              miseEnAvant={miseEnAvant} geste={geste} onChoisir={choisir} note={resilie || offerteVue || essai ? note : tr('Prix TTC, paiement chez Creem.', 'Prices include tax, payment with Creem.')} />
+            <OffresMobile id={idTitre} plans={plans} periode={periode} setPeriode={setPeriode} mois={mois} depart={miseEnAvant ?? (plans.includes(actuelle) ? actuelle : plans[0])}
+              carte={(p, mis) => <CarteOffre id={`${idTitre}-${p}`} plan={p} periode={periode} badge={badge(p)} mis={mis} pour={pour} panneau sansGratuit={sansGratuit} />}
+              miseEnAvant={miseEnAvant} geste={geste} onChoisir={choisir} note={resilie || offerteVue || essai || offerts ? note : tr('Prix TTC, paiement chez Creem.', 'Prices include tax, payment with Creem.')} />
           )}
         </div>
       )}
@@ -237,12 +246,15 @@ function Tarif({ plan, periode }: { plan: Plan; periode: Periode }) {
   );
 }
 
-function CarteOffre({ id, plan, periode, badge, mis, pour, geste, onChoisir, panneau = false }: {
+function CarteOffre({ id, plan, periode, badge, mis, pour, geste, onChoisir, panneau = false, sansGratuit = false }: {
   id: string; plan: Plan; periode: Periode; badge: Badge | null; mis: boolean; pour?: Fonction;
-  geste?: Geste; onChoisir?: (p: Plan) => void; panneau?: boolean;
+  geste?: Geste; onChoisir?: (p: Plan) => void; panneau?: boolean; sansGratuit?: boolean;
 }) {
   const { tr, nm, av } = useMots();
   const o = OFFRES[plan];
+  // Sans Gratuit à côté, Starter dit tout ce qu'il comprend, ce que Gratuit avait compris (sans sa limite de blocs).
+  const seul = sansGratuit && plan === 'starter';
+  const avantages = seul ? [...OFFRES.gratuit.avantages.filter(a => a !== 'Cinq blocs sur ta page'), ...o.avantages] : o.avantages;
   const fort = pour ? FONCTIONS_EN_MOTS[pour].avantage : '';
   return (
     <section id={id} role={panneau ? 'tabpanel' : undefined} aria-labelledby={`${id}-nom`} className="adm-offre" data-mis={mis || undefined}>
@@ -255,9 +267,9 @@ function CarteOffre({ id, plan, periode, badge, mis, pour, geste, onChoisir, pan
         ? <button id={`${id}-geste`} type="button" onClick={() => onChoisir?.(geste.plan)} className={`${mis ? classeBouton.principal : classeBouton.secondaire} w-full`}>{geste.texte}</button>
         : <p id={`${id}-geste`} tabIndex={-1} className="adm-offre-etat">{geste.texte}</p>)}
       <div>
-        <p className="adm-offre-inclus">{plan === 'gratuit' ? tr('Inclus :', 'Includes:') : tr(`Tout ${nm(PLANS[rang(plan) - 1])}, et :`, `Everything in ${nm(PLANS[rang(plan) - 1])}, plus:`)}</p>
+        <p className="adm-offre-inclus">{plan === 'gratuit' || seul ? tr('Inclus :', 'Includes:') : tr(`Tout ${nm(PLANS[rang(plan) - 1])}, et :`, `Everything in ${nm(PLANS[rang(plan) - 1])}, plus:`)}</p>
         <ul className="adm-offre-liste">
-          {o.avantages.map(a => (
+          {avantages.map(a => (
             <li key={a} data-fort={a === fort || undefined}><Icone nom="ui-ok" taille={16} />{av(a)}</li>
           ))}
         </ul>
@@ -271,8 +283,8 @@ function CarteOffre({ id, plan, periode, badge, mis, pour, geste, onChoisir, pan
  * fois (la suivante dépasse, on la fait glisser), et un seul bouton en bas, celui
  * de l'offre en vue.
  */
-function OffresMobile({ id, periode, setPeriode, mois, depart, carte, miseEnAvant, geste, onChoisir, note }: {
-  id: string; periode: Periode; setPeriode: (p: Periode) => void; mois: number; depart: Plan;
+function OffresMobile({ id, plans, periode, setPeriode, mois, depart, carte, miseEnAvant, geste, onChoisir, note }: {
+  id: string; plans: readonly Plan[]; periode: Periode; setPeriode: (p: Periode) => void; mois: number; depart: Plan;
   carte: (p: Plan, mis: boolean) => ReactNode; miseEnAvant: Plan | null; geste: (p: Plan) => Geste; onChoisir: (p: Plan) => void; note: string;
 }) {
   const { tr, pr, eu, nm } = useMots();
@@ -284,7 +296,7 @@ function OffresMobile({ id, periode, setPeriode, mois, depart, carte, miseEnAvan
   const suivre = () => {
     const r = rail.current;
     if (!r) return;
-    const proche = PLANS.reduce((a, p) => (Math.abs(position(p) - r.scrollLeft) < Math.abs(position(a) - r.scrollLeft) ? p : a), PLANS[0]);
+    const proche = plans.reduce((a, p) => (Math.abs(position(p) - r.scrollLeft) < Math.abs(position(a) - r.scrollLeft) ? p : a), plans[0]);
     if (proche !== vue) setVue(proche);
   };
   const aller = (p: Plan) => { setVue(p); rail.current?.scrollTo({ left: position(p), behavior: reduit() ? 'auto' : 'smooth' }); };
@@ -292,7 +304,7 @@ function OffresMobile({ id, periode, setPeriode, mois, depart, carte, miseEnAvan
     const pas = { ArrowRight: 1, ArrowLeft: -1, Home: -9, End: 9 }[e.key];
     if (pas === undefined) return;
     e.preventDefault();
-    const p = PLANS[Math.max(0, Math.min(PLANS.length - 1, rang(vue) + pas))];
+    const p = plans[Math.max(0, Math.min(plans.length - 1, plans.indexOf(vue) + pas))];
     aller(p);
     document.getElementById(`${id}-onglet-${p}`)?.focus();
   }
@@ -303,7 +315,7 @@ function OffresMobile({ id, periode, setPeriode, mois, depart, carte, miseEnAvan
         <Periodes periode={periode} onChange={setPeriode} mois={mois} />
       </div>
       <div role="tablist" aria-label={tr('Offres', 'Plans')} onKeyDown={fleches} className="adm-offres-onglets">
-        {PLANS.map(p => (
+        {plans.map(p => (
           <button key={p} id={`${id}-onglet-${p}`} type="button" role="tab" aria-selected={vue === p} aria-controls={`${id}-${p}`} tabIndex={vue === p ? 0 : -1} onClick={() => aller(p)}>
             {nm(p)}
           </button>
@@ -312,7 +324,7 @@ function OffresMobile({ id, periode, setPeriode, mois, depart, carte, miseEnAvan
       <div className="adm-offres-corps">
         <div ref={rail} onScroll={suivre} className="adm-offres-rail">
           {/* Seule l'offre en vue est lue : les autres dépassent à l'écran, comme des onglets fermés. */}
-          {PLANS.map(p => <div key={p} className="contents" inert={p !== vue || undefined}>{carte(p, p === miseEnAvant)}</div>)}
+          {plans.map(p => <div key={p} className="contents" inert={p !== vue || undefined}>{carte(p, p === miseEnAvant)}</div>)}
         </div>
       </div>
       <footer className="adm-offres-pied">
@@ -334,8 +346,8 @@ function OffresMobile({ id, periode, setPeriode, mois, depart, carte, miseEnAvan
  * bureau, la page telle qu'elle sera. Un abonné qui change d'offre ne repasse pas
  * par la page de paiement : Creem facture ou rembourse la différence au prorata.
  */
-function Recapitulatif({ plan, periode, setPeriode, abonnement, grand, id, mois, retour, fermer, payer, envoi, erreur, apercu }: {
-  plan: PlanPayant; periode: Periode; setPeriode: (p: Periode) => void; abonnement: EtatAbonnement; grand: boolean; id: string; mois: number;
+function Recapitulatif({ plan, periode, setPeriode, abonnement, grand, id, mois, offerts = 0, sansGratuit = false, retour, fermer, payer, envoi, erreur, apercu }: {
+  plan: PlanPayant; periode: Periode; setPeriode: (p: Periode) => void; abonnement: EtatAbonnement; grand: boolean; id: string; mois: number; offerts?: number; sansGratuit?: boolean;
   retour: () => void; fermer: () => void; payer: () => void; envoi: boolean; erreur: string; apercu?: (plan: PlanPayant) => PagePublique;
 }) {
   const { tr, dl, pr, eu, nm, av } = useMots();
@@ -347,7 +359,9 @@ function Recapitulatif({ plan, periode, setPeriode, abonnement, grand, id, mois,
   const meme = plan === payee;
   const deja = meme && abonnement.periode === periode;
   const o = OFFRES[plan];
-  const titre = meme ? (periode === 'an' ? tr('Passer à l’annuel', 'Switch to yearly') : tr('Passer au mensuel', 'Switch to monthly')) : tr(`Passer en ${nm(plan)}`, `Upgrade to ${nm(plan)}`);
+  const titre = meme ? (periode === 'an' ? tr('Passer à l’annuel', 'Switch to yearly') : tr('Passer au mensuel', 'Switch to monthly')) : sansGratuit ? tr(`Choisir ${nm(plan)}`, `Choose ${nm(plan)}`) : tr(`Passer en ${nm(plan)}`, `Upgrade to ${nm(plan)}`);
+  // Un nouvel abonnement avec ses jours offerts : rien aujourd'hui, le premier paiement à la fin de l'essai.
+  const finOfferte = !changement && offerts > 0 ? Date.now() + offerts * 86_400_000 : null;
   const monte = rang(plan) > rang(actuelle);
   // Un abonné qui descend se fait rendre la différence, qui monte la paie ; changer aussi de période, Creem en décide.
   const sens = changement ? sensDuChangement({ plan: payee, periode: abonnement.periode }, { plan, periode }) : null;
@@ -357,6 +371,7 @@ function Recapitulatif({ plan, periode, setPeriode, abonnement, grand, id, mois,
   const vue = monte || meme ? apercu : undefined;
   const lignes: [string, string, boolean?][] = changement
     ? [[sens === 'rendu' ? tr('Rendu aujourd’hui', 'Refunded today') : tr('Aujourd’hui', 'Today'), tr('La différence, au prorata', 'The prorated difference')], [tr('Ensuite', 'Then'), `${eu(o.prix[periode])} ${pr(periode)}`], [tr('Engagement', 'Commitment'), tr('Aucun, résiliable à tout moment', 'None, cancel anytime')]]
+    : finOfferte ? [[tr('Dû aujourd’hui', 'Due today'), eu(0), true], [tr(`À partir du ${dl(finOfferte)}`, `From ${dl(finOfferte)}`), `${eu(o.prix[periode])} ${pr(periode)}`], [tr('Engagement', 'Commitment'), tr(`Aucun : résilie avant le ${dl(finOfferte)} et rien n’est prélevé`, `None: cancel before ${dl(finOfferte)} and nothing is charged`)]]
     : [[tr('Dû aujourd’hui', 'Due today'), eu(o.prix[periode]), true], [tr('Prochaine échéance', 'Next payment'), dl(echeance(Date.now(), periode))], [tr('Engagement', 'Commitment'), tr('Aucun, résiliable à tout moment', 'None, cancel anytime')]];
 
   const revenir = (classe: string) => (
@@ -382,7 +397,7 @@ function Recapitulatif({ plan, periode, setPeriode, abonnement, grand, id, mois,
         {lignes.map(([nom, valeur, fort]) => <div key={nom}><dt>{nom}</dt><dd data-fort={fort || undefined}>{valeur}</dd></div>)}
       </dl>
       {/* Creem ne décale pas un premier paiement : pris pendant l'essai, l'abonnement commence le jour même. */}
-      {abonnement.essai && !changement && (
+      {abonnement.essai && !changement && !finOfferte && (
         <p className="adm-recap-periode-detail">
           {rang(plan) >= rang(PLAN_ESSAI)
             ? tr('Ton abonnement commence aujourd’hui, l’essai s’arrête là.', 'Your subscription starts today, and the trial ends there.')
@@ -405,10 +420,10 @@ function Recapitulatif({ plan, periode, setPeriode, abonnement, grand, id, mois,
       <button type="button" onClick={payer} disabled={envoi || deja} className={`${classeBouton.principal} w-full`}>
         {envoi ? (changement ? tr('Changement d’offre…', 'Changing plan…') : tr('Ouverture du paiement…', 'Opening payment…'))
           : deja ? tr('C’est ton offre actuelle', 'This is your current plan')
-            : changement ? titre : <>{tr('Payer avec Creem', 'Pay with Creem')}<Icone nom="ui-ouvrir" taille={15} className="shrink-0" /></>}
+            : changement ? titre : <>{finOfferte ? tr(`Commencer mes ${offerts} jours offerts`, `Start my ${offerts} free days`) : tr('Payer avec Creem', 'Pay with Creem')}<Icone nom="ui-ouvrir" taille={15} className="shrink-0" /></>}
       </button>
       <p className="adm-offres-note">
-        {changement ? tr(`Prix TTC. Creem ${sens === 'rendu' ? 'rembourse' : sens === 'facture' ? 'facture' : 'facture ou rembourse'} la différence au prorata, sur ta carte enregistrée.`, `Prices include tax. Creem ${sens === 'rendu' ? 'refunds' : sens === 'facture' ? 'charges' : 'charges or refunds'} the prorated difference on your saved card.`) : tr('Prix TTC. Creem encaisse, envoie la facture et gère la TVA.', 'Prices include tax. Creem takes the payment, sends the invoice and handles VAT.')}
+        {changement ? tr(`Prix TTC. Creem ${sens === 'rendu' ? 'rembourse' : sens === 'facture' ? 'facture' : 'facture ou rembourse'} la différence au prorata, sur ta carte enregistrée.`, `Prices include tax. Creem ${sens === 'rendu' ? 'refunds' : sens === 'facture' ? 'charges' : 'charges or refunds'} the prorated difference on your saved card.`) : finOfferte ? tr('Prix TTC. Creem garde ta carte pour le premier paiement, envoie la facture et gère la TVA.', 'Prices include tax. Creem keeps your card for the first payment, sends the invoice and handles VAT.') : tr('Prix TTC. Creem encaisse, envoie la facture et gère la TVA.', 'Prices include tax. Creem takes the payment, sends the invoice and handles VAT.')}
         {' '}{tr('Voir les', 'See the')} <a href={tr('/legal/cgu', '/legal/terms')} target="_blank" rel="noopener">{tr('conditions d’utilisation', 'terms of use')}</a>.
       </p>
       {erreur && <p role="alert" className="text-[13.5px] text-red-300">{erreur}</p>}
@@ -463,7 +478,9 @@ function RepasserGratuit({ abonnement, grand, id, retour, fermer, resilier, ouvr
   const fin = abonnement.finPeriode;
   // Une offre offerte qui court encore après la période payée prend la suite : on ne perd que ce qu'elle ne comprend pas.
   const apres = apresAbonnement(abonnement, fin);
-  const pertes = rang(abonnement.payee) > rang(apres) ? avantagesEntre(apres, abonnement.payee) : [];
+  // Un compte d'après la carte à l'inscription n'a pas de Gratuit : sans offre, sa page n'est plus en ligne.
+  const horsLigne = !!abonnement.sansGratuit && apres === 'gratuit';
+  const pertes = !horsLigne && rang(abonnement.payee) > rang(apres) ? avantagesEntre(apres, abonnement.payee) : [];
 
   async function confirmer() {
     setEnvoi('resiliation');
@@ -486,10 +503,10 @@ function RepasserGratuit({ abonnement, grand, id, retour, fermer, resilier, ouvr
   const corps = (
     <>
       {grand && revenir('-ml-2 self-start')}
-      <h2 id={`${id}-recap`} tabIndex={-1} className="adm-recap-titre">{tr('Repasser en Gratuit', 'Switch to Free')}</h2>
+      <h2 id={`${id}-recap`} tabIndex={-1} className="adm-recap-titre">{abonnement.sansGratuit ? tr('Résilier mon abonnement', 'Cancel my subscription') : tr('Repasser en Gratuit', 'Switch to Free')}</h2>
       <dl className="adm-recap-lignes">
         <div><dt>{tr(`Ton offre ${nom}`, `Your ${nom} plan`)}</dt><dd data-fort>{fin ? tr(`Jusqu’au ${dl(fin)}`, `Until ${dl(fin)}`) : tr('Jusqu’à la fin de la période payée', 'Until the end of the paid period')}</dd></div>
-        <div><dt>{tr('Ensuite', 'Then')}</dt><dd>{apres === 'gratuit' ? nm('gratuit') : tr(`${nm(apres)} offert`, `${nm(apres)} for free`)}{tr(', plus aucun prélèvement', ', no more charges')}</dd></div>
+        <div><dt>{tr('Ensuite', 'Then')}</dt><dd>{horsLigne ? tr('Ta page n’est plus en ligne', 'Your page goes offline') : apres === 'gratuit' ? nm('gratuit') : tr(`${nm(apres)} offert`, `${nm(apres)} for free`)}{tr(', plus aucun prélèvement', ', no more charges')}</dd></div>
       </dl>
       {pertes.length > 0 && (
         <div className="flex flex-col gap-2.5">

@@ -9,7 +9,7 @@ import { EST_HOPLA_PAGE } from '../lib/instance.ts';
 import { REGLAGES_DEFAUT, blocsDefaut, reglagesNouveauCompte } from '../lib/defauts.ts';
 import { pseudo, validerBloc, validerReglages } from '../lib/valider.ts';
 import type { Abonnement, Periode, Plan, PlanPayant } from '../lib/abonnement.ts';
-import { ESSAI_JOURS, OFFRES, PLAN_ESSAI, estPaye, estPlanPayant, rang } from '../lib/abonnement.ts';
+import { DEBUT_CARTE, OFFRES, PLAN_ESSAI, estPaye, estPlanPayant, rang } from '../lib/abonnement.ts';
 import { appDe } from '../lib/ouvrirApp.ts';
 import type { LienCourt } from '../lib/courts.ts';
 import type { PeriodeStats } from '../lib/periode.ts';
@@ -297,8 +297,9 @@ export function creerCompte(email: string, pseudo: string, maintenant = Date.now
   try {
     // Une personne de la liste d'attente qui reçoit son compte la quitte.
     d.prepare('DELETE FROM attente WHERE email = ?').run(e);
-    // Chaque compte neuf commence par son essai de Pro, sans carte.
-    d.prepare('INSERT INTO comptes (id, email, pseudo, cree, essai_jusqu) VALUES (?, ?, ?, ?, ?)').run(id, e, p, maintenant, maintenant + ESSAI_JOURS * 86_400_000);
+    // Depuis le 17 décembre 2026, plus d'essai sans carte : l'essai vient de l'abonnement Creem (`DEBUT_CARTE`).
+    // Une instance sans paiement n'en a pas besoin non plus : chaque compte y a tout.
+    d.prepare('INSERT INTO comptes (id, email, pseudo, cree) VALUES (?, ?, ?, ?)').run(id, e, p, maintenant);
     d.prepare('INSERT INTO pages (compte, valeur) VALUES (?, ?)').run(id, JSON.stringify(reglagesNouveauCompte(p, langue)));
     d.exec('COMMIT');
   } catch (error) { d.exec('ROLLBACK'); throw error; }
@@ -434,7 +435,8 @@ export const deplacerJeton = (hash: string, compte: string) => Number(base().pre
 
 /** Un produit créé dans Creem pour une offre et une période. Les anciens restent : leurs abonnés gardent leur offre. */
 /** `devise` : 'USD' pour un produit en dollars (8 novembre 2026) ; absente, l'euro. */
-export interface ProduitCreem { id: string; plan: PlanPayant; periode: Periode; prix: number; actuel: boolean; devise?: 'USD' }
+/** `essai` : les jours offerts que le produit porte chez Creem (`trial_period_days`), absent sans essai. */
+export interface ProduitCreem { id: string; plan: PlanPayant; periode: Periode; prix: number; actuel: boolean; devise?: 'USD'; essai?: number }
 
 /** Les produits Creem connus de Hopla, tenus par « Créer les offres dans Creem » (onglet Comptes). */
 export function lireCatalogue(): ProduitCreem[] {
@@ -457,6 +459,9 @@ export function produitConnu(id: string): ProduitCreem | undefined {
 export const sansPaiement = (env: Record<string, string | undefined> = process.env) =>
   !EST_HOPLA_PAGE && !(env.CREEM_API_KEY?.trim() && env.CREEM_WEBHOOK_SECRET?.trim());
 
+/** Creem est branché : on peut vendre, et donc demander la carte à un compte neuf. */
+const paiementBranche = (env: Record<string, string | undefined> = process.env) => !!(env.CREEM_API_KEY?.trim() && env.CREEM_WEBHOOK_SECRET?.trim());
+
 /**
  * Où en est l'abonnement d'un compte : l'offre qu'il paie (celle de son produit, Pro pour un abonnement d'avant
  * les quatre offres), celle qu'on lui offre tant qu'elle court, et la plus haute des deux, qui est la sienne.
@@ -470,9 +475,13 @@ function abonnementSelon(c: Compte, catalogue: ProduitCreem[], maintenant: numbe
   const sansEssai: Plan = offerte && rang(offerte.plan) > rang(payee) ? offerte.plan : payee;
   // L'essai passe devant tant qu'il court et qu'il donne plus : un abonné à Pro pendant son essai n'en a plus besoin.
   const essai = c.essai_jusqu !== null && maintenant < c.essai_jusqu && rang(PLAN_ESSAI) > rang(sansEssai) ? c.essai_jusqu : null;
+  // Un compte d'après la carte à l'inscription sans rien qui le porte : pas de Gratuit, sa page attend une offre.
+  const sansGratuit = c.cree >= DEBUT_CARTE && paiementBranche();
+  const carte = sansGratuit && !essai && sansEssai === 'gratuit';
   return {
     plan: essai ? PLAN_ESSAI : sansEssai, payee,
     statut: c.abonnement_statut, finPeriode: c.fin_periode, periode: produit?.periode ?? null, portail: !!c.creem_client, offerte, essai,
+    ...(sansGratuit ? { sansGratuit } : {}), ...(carte ? { carte } : {}),
   };
 }
 /** L'abonnement d'une page en plus est celui de son propriétaire. */

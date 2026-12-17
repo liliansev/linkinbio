@@ -29,18 +29,18 @@ type Mots = { note: string; adresse: string; rassure: string; envoyer: string; d
 export const MOTS: Record<Langue, Record<Inscription, Mots>> = {
   fr: {
     libre: {
-      note: '14 jours avec toutes les fonctions, sans carte. En ligne en deux minutes.',
+      note: '7 jours offerts sur chaque offre. En ligne en deux minutes.',
       adresse: 'À quelle adresse e‑mail t’envoyer le lien de ta page ?',
-      rassure: 'Ni mot de passe ni carte bancaire : un lien arrive par e‑mail, et on ne t’écrit que pour ta page.',
+      rassure: 'Pas de mot de passe : un lien arrive par e‑mail, puis tu choisis ton offre. Ta carte est demandée, rien n’est prélevé avant 7 jours.',
       envoyer: 'Recevoir mon lien',
       duree: 'Le lien marche 7 jours.',
       renvoi: 'C’est renvoyé.',
       fin: 'Ton lien t’attend dans ta boîte.',
     },
     attente: {
-      note: '14 jours avec toutes les fonctions, sans carte bancaire.',
+      note: '7 jours offerts sur chaque offre.',
       adresse: 'À quelle adresse e‑mail t’envoyer ton invitation ?',
-      rassure: 'Ni carte bancaire ni engagement : on ne t’écrit que pour ton invitation.',
+      rassure: 'Sans engagement : on ne t’écrit que pour ton invitation.',
       envoyer: 'Garder ce nom',
       duree: '',
       renvoi: 'C’est renvoyé.',
@@ -49,18 +49,18 @@ export const MOTS: Record<Langue, Record<Inscription, Mots>> = {
   },
   en: {
     libre: {
-      note: '14 days with every feature, no card. Live in two minutes.',
+      note: '7-day free trial on every plan. Live in two minutes.',
       adresse: 'Which email should we send your page link to?',
-      rassure: 'No password, no credit card: a link arrives by email, and we only write to you about your page.',
+      rassure: 'No password: a link arrives by email, then you pick your plan. Your card is required, nothing is charged for 7 days.',
       envoyer: 'Get my link',
       duree: 'The link works for 7 days.',
       renvoi: 'Sent again.',
       fin: 'Your link is waiting in your inbox.',
     },
     attente: {
-      note: '14 days with every feature, no credit card.',
+      note: '7-day free trial on every plan.',
       adresse: 'Which email should we send your invite to?',
-      rassure: 'No credit card, no commitment: we only write to you about your invite.',
+      rassure: 'No commitment: we only write to you about your invite.',
       envoyer: 'Save this name',
       duree: '',
       renvoi: 'Sent again.',
@@ -70,21 +70,21 @@ export const MOTS: Record<Langue, Record<Inscription, Mots>> = {
 };
 
 export const DESCRIPTION: Record<Langue, string> = {
-  fr: 'Ta page de liens sur hopla.page/ton-nom : elle se réorganise selon le réseau d’où arrive ton visiteur, ouvre tes liens dans leurs apps et se modifie depuis ton téléphone. 14 jours avec toutes les fonctions à l’inscription, puis gratuit pour toujours.',
-  en: 'Your link in bio page at hopla.page/your-name: it reorders itself based on the network your visitor comes from, opens your links in their apps and is edited from your phone. 14 days with every feature when you sign up, then free forever.',
+  fr: 'Ta page de liens sur hopla.page/ton-nom : elle se réorganise selon le réseau d’où arrive ton visiteur, ouvre tes liens dans leurs apps et se modifie depuis ton téléphone. 7 jours offerts, puis dès 9 € par mois.',
+  en: 'Your link in bio page at hopla.page/your-name: it reorders itself based on the network your visitor comes from, opens your links in their apps and is edited from your phone. 7-day free trial, then from $9 a month.',
 };
 
 /**
  * Ce que fait Hopla, en une liste, pour les données structurées et llms.txt ;
  * l'offre qui débloque une fonction est dite entre parenthèses (comme dans
- * `OFFRES`, lib/abonnement.ts), le reste est dans Gratuit.
+ * `OFFRES`, lib/abonnement.ts), le reste est dans toutes les offres.
  */
 export const FONCTIONS: Record<Langue, string[]> = {
   fr: [
     'Ordre des liens selon le réseau d’origine du visiteur',
     'Liens YouTube, Spotify et autres ouverts dans leur app depuis Instagram ou TikTok',
-    'Cinq blocs, vidéos lues sur la page et QR code',
-    'Quatorze jours de Pro offerts à l’inscription, sans carte bancaire',
+    'Vidéos lues sur la page et QR code',
+    'Sept jours offerts sur chaque offre',
     'Vingt-quatre thèmes',
     'Modification de la page depuis le téléphone',
     'Liens partenaires avec la mention « Publicité » que demande la loi',
@@ -103,8 +103,8 @@ export const FONCTIONS: Record<Langue, string[]> = {
   en: [
     'Links reordered based on the network the visitor comes from',
     'YouTube, Spotify and other links opened in their app from Instagram or TikTok',
-    'Five blocks, videos played on the page, and a QR code',
-    'Fourteen days of Pro free when you sign up, no credit card',
+    'Videos played on the page, and a QR code',
+    'A 7-day free trial on every plan',
     'Twenty-four themes',
     'Edit your page from your phone',
     'Affiliate links with the “Ad” disclosure the FTC requires',
@@ -131,9 +131,9 @@ export const QUESTION_LINKTREE: Record<Langue, string> = {
 export function questions(m: Inscription, langue: Langue = 'fr'): [string, string][] {
   if (langue === 'en') return [
     ['What is Hopla?', 'A link in bio page for your Instagram, TikTok or YouTube, at hopla.page/your-name. It changes the order of its links based on the network your visitor comes from, opens your links in their apps, and you edit it from your phone.'],
-    ['Is it really free?', 'Yes. Your page starts with 14 days of every feature, no credit card. After that it stays online for free, forever, with a page that reorders itself by network and all twenty-four themes. The pricing table shows what each plan adds.'],
+    ['How much does it cost?', 'Every plan starts with a 7-day free trial, then Starter is $9 a month and Pro $19. We ask for your card at sign-up to keep Hopla free of fake accounts: nothing is charged before the trial ends, and you can cancel before then in one tap. The pricing table shows what each plan adds.'],
     m === 'libre'
-      ? ['How long does it take to get my page?', 'Two minutes. Pick your name, leave your email, and the link to your page arrives by email. Four questions later, it’s live.']
+      ? ['How long does it take to get my page?', 'Two minutes. Pick your name, leave your email, and the link to your page arrives by email. Pick your plan, answer four questions, and it’s live.']
       : ['When will I get my page?', 'We’re opening pages a few at a time, in the order names were claimed. Your invite arrives by email with a link valid for a week; four questions later, your page is live.'],
     m === 'libre'
       ? ['What will my address be?', 'hopla.page/ followed by the name you choose here: 3 to 30 characters, letters, numbers and hyphens. Once taken, a name is never given to anyone else, unless nobody ever opens the page: it’s deleted after a month. Made a typo? Right after sending, as long as you haven’t opened your page, you can still change it.']
@@ -144,13 +144,13 @@ export function questions(m: Inscription, langue: Langue = 'fr'): [string, strin
     ['How does Hopla know where a visitor comes from?', 'Instagram, TikTok and the other apps identify themselves when they open your page. You put one link in every bio, and Hopla sorts it out. When nothing says where they came from, for example a link sent over WhatsApp or typed into Safari, your page keeps the order you chose.'],
     ['Are my visitors tracked?', 'No. No cookies, no ads, no cross-site trackers. Analytics count visits without storing IP addresses: no cookie banner to force on your visitors.'],
     ['Can I take my data with me?', 'Yes. Your page, your analytics and your email list export in one click from Settings, and your account deletes the same way.'],
-    ['How do I change plans or cancel?', 'From your settings, anytime. A plan change applies right away; a cancellation keeps your plan active until the end of the paid period, then your page goes back to Free with all its links.'],
+    ['How do I change plans or cancel?', 'From your settings, anytime. A plan change applies right away; a cancellation keeps your plan active until the end of the paid period, then your page goes offline, with nothing erased: picking a plan again brings it back.'],
   ];
   return [
     ['C’est quoi, Hopla ?', 'Une page de liens à mettre dans ta bio Instagram, TikTok ou YouTube, sur hopla.page/ton-nom. Elle change l’ordre de ses liens selon le réseau d’où arrive ton visiteur ouvre tes liens dans leurs apps et se modifie depuis ton téléphone.'],
-    ['C’est vraiment gratuit ?', 'Oui. Ta page commence par 14 jours avec toutes les fonctions, sans carte bancaire. Ensuite, elle reste en ligne gratuitement, pour toujours, avec une page qui se réorganise selon le réseau du visiteur et les vingt-quatre thèmes. Ce que chaque offre ajoute se lit dans le tableau des tarifs.'],
+    ['Combien ça coûte ?', 'Chaque offre commence par 7 jours offerts, puis Starter coûte 9 € par mois et Pro 19 €. Nous demandons ta carte à l’inscription pour garder Hopla sans faux comptes : rien n’est prélevé avant la fin de l’essai, et tu peux résilier d’ici là en un geste. Ce que chaque offre ajoute se lit dans le tableau des tarifs.'],
     m === 'libre'
-      ? ['Combien de temps pour avoir ma page ?', 'Deux minutes. Tu choisis ton nom, tu laisses ton e‑mail, et le lien pour entrer dans ta page arrive par e‑mail. Quatre questions plus tard, elle est en ligne.']
+      ? ['Combien de temps pour avoir ma page ?', 'Deux minutes. Tu choisis ton nom, tu laisses ton e‑mail, et le lien pour entrer dans ta page arrive par e‑mail. Tu choisis ton offre, quatre questions plus tard, elle est en ligne.']
       : ['Quand aurai-je ma page ?', 'On ouvre les pages petit à petit, dans l’ordre des réservations. Ton invitation arrive par e‑mail, avec un lien valable une semaine ; quatre questions plus tard, ta page est en ligne.'],
     m === 'libre'
       ? ['Quelle sera mon adresse ?', 'hopla.page/ suivi du nom que tu choisis ici : 3 à 30 caractères, lettres, chiffres et tirets. Une fois pris, un nom n’est donné à personne d’autre, sauf si personne n’entre jamais dans la page : elle s’efface au bout d’un mois. Une faute de frappe ? Juste après l’envoi, tant que tu n’es pas entré dans ta page, tu peux encore le changer.']
@@ -161,6 +161,6 @@ export function questions(m: Inscription, langue: Langue = 'fr'): [string, strin
     ['Comment Hopla sait d’où vient un visiteur ?', 'Instagram, TikTok et les autres apps se signalent quand elles ouvrent ta page. Tu mets un seul lien dans toutes tes bios, Hopla fait le tri. Quand rien ne le dit, par exemple un lien envoyé sur WhatsApp ou tapé dans Safari, ta page garde l’ordre que tu as choisi.'],
     ['Mes visiteurs sont-ils pistés ?', 'Non. Aucun cookie, aucune publicité, aucun traceur d’un site à l’autre. Les stats comptent les visites sans garder l’adresse IP : pas de bannière à imposer à tes visiteurs.'],
     ['Je peux partir avec mes données ?', 'Oui. Ta page, tes stats et ta liste e‑mail s’exportent en un clic depuis Réglages, et ton compte se supprime de la même façon.'],
-    ['Comment changer d’offre ou résilier ?', 'Depuis tes réglages, à tout moment. Un changement d’offre compte tout de suite ; une résiliation laisse ton offre active jusqu’à la fin de la période payée, puis ta page repasse en Gratuit avec tous ses liens.'],
+    ['Comment changer d’offre ou résilier ?', 'Depuis tes réglages, à tout moment. Un changement d’offre compte tout de suite ; une résiliation laisse ton offre active jusqu’à la fin de la période payée, puis ta page n’est plus en ligne, sans rien effacer : reprendre une offre la remet en place.'],
   ];
 }

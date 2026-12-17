@@ -39,7 +39,7 @@ const FR: Omit<PageFonction, 'id'>[] = [
     nom: 'Ta page selon le réseau',
     titre: ['Un seul lien', 'Le bon ordre pour chacun'],
     chapo: 'Tu mets le même lien dans toutes tes bios. Hopla reconnaît le réseau d’où vient ton visiteur et met en premier le lien qu’il cherche.',
-    resume: 'Une page de liens qui se range selon le réseau du visiteur : Instagram, TikTok, YouTube ou LinkedIn voient chacun le bon lien en premier. Gratuit.',
+    resume: 'Une page de liens qui se range selon le réseau du visiteur : Instagram, TikTok, YouTube ou LinkedIn voient chacun le bon lien en premier. Dans toutes les offres.',
     offre: 'gratuit',
     etapes: [
       { titre: 'Un lien dans toutes tes bios', texte: 'Camille est photographe. Sa page Hopla est la même partout, son ordre ne l’est pas.' },
@@ -63,7 +63,7 @@ const FR: Omit<PageFonction, 'id'>[] = [
     nom: 'Tes liens ouverts dans leur app',
     titre: ['Moins de détours', 'Plus d’abonnés'],
     chapo: 'Depuis Instagram ou TikTok, un lien s’ouvre d’habitude dans un petit navigateur où personne n’est connecté. Avec Hopla, ton clip s’ouvre dans YouTube.',
-    resume: 'Depuis Instagram ou TikTok, Hopla ouvre tes liens YouTube, Spotify et autres directement dans leur app, où ton visiteur est déjà connecté. Gratuit.',
+    resume: 'Depuis Instagram ou TikTok, Hopla ouvre tes liens YouTube, Spotify et autres directement dans leur app, où ton visiteur est déjà connecté. Dans toutes les offres.',
     offre: 'gratuit',
     etapes: [
       { titre: 'Un clic sur le clip de Sacha', texte: 'Son visiteur arrive d’Instagram et touche « Les jours bleus, le clip ».' },
@@ -252,7 +252,7 @@ const FR: Omit<PageFonction, 'id'>[] = [
     nom: 'Vingt-quatre thèmes',
     titre: ['Une page à toi', 'Ça se voit'],
     chapo: 'Vingt-quatre thèmes, des plus sobres aux plus audacieux, chacun avec sa typographie réglée à la main. Change d’ambiance en un geste.',
-    resume: 'Vingt-quatre thèmes pour ta page de liens, chacun avec sa typographie réglée à la main, tous gratuits. Et tes couleurs, ta police et ton fond.',
+    resume: 'Vingt-quatre thèmes pour ta page de liens, chacun avec sa typographie réglée à la main, tous compris. Et tes couleurs, ta police et ton fond.',
     offre: 'gratuit',
     etapes: [
       { titre: 'Sobres', texte: 'Pour que tes photos parlent.' },
@@ -285,7 +285,7 @@ const EN: Record<string, Texte> = {
     nom: 'Your page by network',
     titre: ['One link', 'The right order for everyone'],
     chapo: 'You put the same link in every bio. Hopla recognizes the network your visitor comes from and puts the link they’re looking for first.',
-    resume: 'A link in bio page that reorders itself by your visitor’s network: Instagram, TikTok, YouTube or LinkedIn each see the right link first. Free.',
+    resume: 'A link in bio page that reorders itself by your visitor’s network: Instagram, TikTok, YouTube or LinkedIn each see the right link first. On every plan.',
     etapes: [
       { titre: 'One link in every bio', texte: 'Camille is a photographer. Her Hopla page is the same everywhere, its order isn’t.' },
       { titre: 'From Instagram', texte: 'They just saw her photos: her portfolio comes first.' },
@@ -308,7 +308,7 @@ const EN: Record<string, Texte> = {
     nom: 'Your links open in their app',
     titre: ['Fewer detours', 'More followers'],
     chapo: 'From Instagram or TikTok, a link usually opens in a small browser where nobody is signed in. With Hopla, your music video opens in YouTube.',
-    resume: 'From Instagram or TikTok, Hopla opens your YouTube, Spotify and other links right in their app, where your visitor is already signed in. Free.',
+    resume: 'From Instagram or TikTok, Hopla opens your YouTube, Spotify and other links right in their app, where your visitor is already signed in. On every plan.',
     etapes: [
       { titre: 'A tap on Sacha’s video', texte: 'Their visitor comes from Instagram and taps “Blue days, the video”.' },
       { titre: 'Without Hopla: Instagram’s browser', texte: 'The video opens in an Instagram window, where they aren’t signed in to anything.' },
@@ -482,7 +482,7 @@ const EN: Record<string, Texte> = {
     nom: 'Twenty-four themes',
     titre: ['A page of your own', 'It shows'],
     chapo: 'Twenty-four themes, from the most understated to the boldest, each with typography tuned by hand. Change the mood in one tap.',
-    resume: 'Twenty-four themes for your link in bio page, each with hand-tuned typography, all free. Plus your colors, your font and your background.',
+    resume: 'Twenty-four themes for your link in bio page, each with hand-tuned typography, all included. Plus your colors, your font and your background.',
     etapes: [
       { titre: 'Understated', texte: 'So your photos do the talking.' },
       { titre: 'Warm', texte: 'Paper and clay tones.' },

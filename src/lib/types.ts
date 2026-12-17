@@ -322,6 +322,8 @@ export interface EtatAdmin {
   paiement: boolean;
   /** Les offres qu'on peut prendre maintenant (un produit Creem pour chaque période). */
   enVente: PlanPayant[];
+  /** Les jours offerts avant le premier paiement d'un nouvel abonnement (l'essai des produits Creem), 0 sans essai. */
+  joursOfferts?: number;
   /** La monnaie des offres pour ce compte : celle de son abonnement, sinon l'euro en France et le dollar ailleurs (8 novembre 2026). */
   devise?: Devise;
   /** Ce que le compte peut faire de sa page ; le reste se montre avec l'offre qui le débloque. */

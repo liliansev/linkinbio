@@ -63,7 +63,8 @@ test('sans Creem, chaque compte d’une instance a tout, API et MCP compris ; av
   const avant = { ...process.env };
   Object.assign(process.env, { CREEM_API_KEY: 'creem_test', CREEM_WEBHOOK_SECRET: 'whsec' });
   try {
-    assert.equal(db.abonnement(c).plan, 'pro', 'l’essai de Pro, comme sur hopla.page');
-    assert.equal(db.abonnement(c, Date.now() + 30 * 86_400_000).plan, 'gratuit');
+    // Comme sur hopla.page depuis le 17 décembre 2026 : plus d'essai sans carte, la page attend une offre.
+    assert.equal(db.abonnement(c).plan, 'gratuit');
+    assert.equal(db.abonnement(c).carte, true);
   } finally { process.env = avant; }
 });

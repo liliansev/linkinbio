@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PRINCIPAL } from '../lib/types.ts';
 import type { Devise, EtatOffre, Periode, PlanPayant } from '../lib/abonnement.ts';
-import { DEVISES, OFFRES, OFFRES_EN, PERIODES, PLANS_PAYANTS, STATUTS_PRO, deviseDuPays, estPaye, estResilie } from '../lib/abonnement.ts';
+import { DEVISES, ESSAI_CARTE_JOURS, OFFRES, OFFRES_EN, PERIODES, PLANS_PAYANTS, STATUTS_PRO, deviseDuPays, estPaye, estResilie } from '../lib/abonnement.ts';
 import type { Env } from './courriel.ts';
 import type { Compte, ProduitCreem } from './db.ts';
 import { appliquerAbonnement, compteParAbonnement, compteParClientCreem, compteParId, ecrireCatalogue, lireCatalogue, oublierWebhook, webhookDejaRecu } from './db.ts';
@@ -88,11 +88,11 @@ export function offresEnVente(env: Env): PlanPayant[] {
 /** Tous les produits qui sont à Hopla : un webhook pour un autre (la boutique vend aussi des formations) ne le regarde pas. */
 const produitsHopla = (c: ConfigCreem) => new Set([...lireCatalogue().map(p => p.id), ...Object.values(c.anciens)]);
 
-async function appeler(c: ConfigCreem, fetchImpl: typeof fetch, chemin: string, corps?: unknown, entetes: Record<string, string> = {}): Promise<Record<string, unknown>> {
+async function appeler(c: ConfigCreem, fetchImpl: typeof fetch, chemin: string, corps?: unknown, entetes: Record<string, string> = {}, methode?: 'PATCH'): Promise<Record<string, unknown>> {
   let r: Response;
   try {
     r = await fetchImpl(`${c.api}${chemin}`, {
-      method: corps === undefined ? 'GET' : 'POST',
+      method: methode ?? (corps === undefined ? 'GET' : 'POST'),
       headers: { 'x-api-key': c.cle, 'Content-Type': 'application/json', ...entetes },
       body: corps === undefined ? undefined : JSON.stringify(corps),
       signal: AbortSignal.timeout(10_000),
@@ -179,8 +179,11 @@ const NOMS_PERIODES: Record<Periode, string> = { mois: 'mensuel', an: 'annuel' }
 const NOMS_PERIODES_EN: Record<Periode, string> = { mois: 'monthly', an: 'yearly' };
 const PERIODES_CREEM: Record<string, Periode> = { 'every-month': 'mois', 'every-year': 'an' };
 
-/** Un produit tel que Creem le décrit. `vendable` : ni archivé, ni supprimé, ni dans une autre monnaie que l'euro ou le dollar. */
-interface ProduitLu { id: string; nom: string; prix: number; periode: Periode | null; devise: Devise; vendable: boolean }
+/**
+ * Un produit tel que Creem le décrit. `vendable` : ni archivé, ni supprimé, ni dans une autre monnaie que l'euro ou le dollar.
+ * `essai` : les jours offerts avant le premier paiement (`trial_period_days`), null sans essai.
+ */
+interface ProduitLu { id: string; nom: string; prix: number; periode: Periode | null; devise: Devise; vendable: boolean; essai: number | null }
 
 function produitLu(r: Record<string, unknown>): ProduitLu | null {
   const id = typeof r.id === 'string' ? r.id : '', prix = Number(r.price);
@@ -190,6 +193,7 @@ function produitLu(r: Record<string, unknown>): ProduitLu | null {
     id, nom: typeof r.name === 'string' ? r.name : '', prix,
     periode: PERIODES_CREEM[String(r.billing_period)] ?? null,
     devise: monnaie === 'USD' ? 'USD' : 'EUR',
+    essai: Number.isInteger(r.trial_period_days) && Number(r.trial_period_days) > 0 ? Number(r.trial_period_days) : null,
     vendable: r.status !== 'archived' && r.billing_type !== 'onetime' && (monnaie === 'EUR' || monnaie === 'USD'),
   };
 }
@@ -218,6 +222,13 @@ function chacunSonTour<T>(tache: () => Promise<T>): Promise<T> {
   return r;
 }
 
+/** L'essai d'un produit du catalogue, tel que Creem vient de le dire (rien de lu : inchangé). */
+function avecEssai(x: ProduitCreem, l: ProduitLu | null | undefined): ProduitCreem {
+  if (!l) return x;
+  const { essai: _, ...reste } = x;
+  return l.essai ? { ...reste, essai: l.essai } : reste;
+}
+
 async function relire(c: ConfigCreem, fetchImpl: typeof fetch): Promise<void> {
   const avant = lireCatalogue();
   const anciens = PERIODES.flatMap(periode => { const id = c.anciens[periode]; return id ? [{ id, periode }] : []; });
@@ -235,7 +246,7 @@ async function relire(c: ConfigCreem, fetchImpl: typeof fetch): Promise<void> {
   const vendable = (x: ProduitCreem) => { const l = lus.get(x.id); return !!l && l.vendable && l.devise === deviseProduit(x) && (!l.periode || l.periode === x.periode); };
   let catalogue = avant.map(x => {
     const l = lus.get(x.id);
-    return { ...x, ...(l ? { prix: l.prix } : {}), ...(vendable(x) ? {} : { actuel: false }) };
+    return { ...avecEssai(x, l), ...(l ? { prix: l.prix } : {}), ...(vendable(x) ? {} : { actuel: false }) };
   });
   // L'ancien Pro entre au catalogue, à son prix : ses abonnés gardent le Pro, et il peut redevenir le produit de l'offre.
   for (const a of anciens) {
@@ -265,7 +276,7 @@ async function relire(c: ConfigCreem, fetchImpl: typeof fetch): Promise<void> {
       const p = boutique.find(x => x.vendable && x.devise === m.devise && x.periode === m.periode && x.prix === m.prix && nommePour(x.nom, m.plan) && !catalogue.some(y => y.id === x.id));
       if (!p) continue;
       lus.set(p.id, p);
-      catalogue = [...catalogue.map(x => (meme(x, m.plan, m.periode, m.devise) ? { ...x, actuel: false } : x)), { id: p.id, plan: m.plan, periode: m.periode, prix: p.prix, actuel: true, ...(m.devise === 'USD' ? { devise: 'USD' as const } : {}) }];
+      catalogue = [...catalogue.map(x => (meme(x, m.plan, m.periode, m.devise) ? { ...x, actuel: false } : x)), avecEssai({ id: p.id, plan: m.plan, periode: m.periode, prix: p.prix, actuel: true, ...(m.devise === 'USD' ? { devise: 'USD' as const } : {}) }, p)];
     }
   }
   if (JSON.stringify(catalogue) !== JSON.stringify(avant)) ecrireCatalogue(catalogue);
@@ -296,7 +307,9 @@ export function planifierRelecture(env: Env = process.env) {
 }
 
 /**
- * Crée dans Creem les produits qui manquent, au prix du jour : abonnement, TTC, catégorie SaaS, sans essai.
+ * Crée dans Creem les produits qui manquent, au prix du jour : abonnement, TTC, catégorie SaaS, avec leurs
+ * `ESSAI_CARTE_JOURS` jours offerts (17 décembre 2026 : la carte se donne à l'inscription, la première semaine est
+ * offerte). Les produits en vente qui n'ont pas cet essai le reçoivent (seul geste qui change un produit existant).
  * Avant, Hopla relit ceux qu'il connaît : un produit remis au bon prix dans Creem, ou l'ancien Pro au bon prix,
  * est repris tel quel, et rien n'est créé en double. Un produit dont le prix a changé reste connu (ses abonnés
  * gardent leur offre), mais n'est plus vendu. Rejouer ne crée rien deux fois.
@@ -320,21 +333,39 @@ export async function creerOffres(env: Env, fetchImpl: typeof fetch): Promise<Et
             name: `Hopla ${OFFRES[plan].nom} ${usd ? NOMS_PERIODES_EN[periode] : NOMS_PERIODES[periode]}`,
             description: usd ? OFFRES_EN[plan].phrase : OFFRES[plan].phrase,
             price: prix, currency: devise, billing_type: 'recurring', billing_period: periode === 'an' ? 'every-year' : 'every-month',
-            tax_mode: 'inclusive', tax_category: 'saas',
+            tax_mode: 'inclusive', tax_category: 'saas', trial_period_days: ESSAI_CARTE_JOURS,
           }, { 'Idempotency-Key': `hopla-${plan}-${periode}-${prix}${usd ? '-usd' : ''}` });
           const id = typeof cree.id === 'string' ? cree.id : '';
           if (!/^prod_/.test(id)) throw new Error(INJOIGNABLE);
           catalogue = [
             ...catalogue.filter(x => x.id !== id).map(x => (meme(x) ? { ...x, actuel: false } : x)),
-            { id, plan, periode, prix, actuel: true, ...(usd ? { devise: 'USD' as const } : {}) } satisfies ProduitCreem,
+            { id, plan, periode, prix, actuel: true, essai: ESSAI_CARTE_JOURS, ...(usd ? { devise: 'USD' as const } : {}) } satisfies ProduitCreem,
           ];
           // Noté à chaque produit : une erreur au suivant ne perd pas ceux déjà créés.
           ecrireCatalogue(catalogue);
         }
       }
     }
+    // Les produits en vente sans l'essai le prennent : Creem ne l'applique qu'aux abonnements pris ensuite.
+    for (const x of catalogue.filter(p => p.actuel && p.essai !== ESSAI_CARTE_JOURS)) {
+      await appeler(c, fetchImpl, `/v1/products/${encodeURIComponent(x.id)}`, { trial_period_days: ESSAI_CARTE_JOURS }, {}, 'PATCH');
+      catalogue = catalogue.map(y => (y.id === x.id ? { ...y, essai: ESSAI_CARTE_JOURS } : y));
+      ecrireCatalogue(catalogue);
+    }
   });
   return etatOffres(env);
+}
+
+/**
+ * Les jours offerts à qui prend une offre maintenant : ceux que portent tous les produits en vente (Creem les applique
+ * à un nouvel abonnement, pas à un changement d'offre), 0 si l'un d'eux n'en a pas. Sans paiement, 0.
+ */
+export function joursOfferts(env: Env, catalogue = lireCatalogue()): number {
+  const c = config(env);
+  if (!c) return 0;
+  const vendus = PLANS_PAYANTS.flatMap(p => PERIODES.flatMap(periode => DEVISES.map(d => produitEnVente(c, p, periode, catalogue, d)))).filter((x): x is string => !!x);
+  const jours = vendus.map(id => catalogue.find(x => x.id === id)?.essai ?? 0);
+  return jours.length ? Math.min(...jours) : 0;
 }
 
 /* ---- Résilier ---- */

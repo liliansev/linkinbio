@@ -241,7 +241,7 @@ export function Ouverture({ api }: { api: ApiAccueil }) {
       </div>
       <HeroProfils />
       {/* Une ligne qui mène aux tarifs, sans prix : les prix ne se lisent que dans les tarifs (Lilian, 26 octobre 2026). */}
-      <div className="hp-heros-pied"><span>{l('Pour ceux qui ont quelque chose à partager', 'For anyone with something to share')}</span><a className="hp-heros-prix" href="#prix">{l('Gratuit pour commencer · Voir les offres', 'Free to start · See plans')}</a></div>
+      <div className="hp-heros-pied"><span>{l('Pour ceux qui ont quelque chose à partager', 'For anyone with something to share')}</span><a className="hp-heros-prix" href="#prix">{l('7 jours offerts · Voir les offres', '7-day free trial · See plans')}</a></div>
     </section>
   );
 }

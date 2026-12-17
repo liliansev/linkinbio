@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import type { FocusEvent, FormEvent, ReactNode } from 'react';
 import { Icone } from '../components/Icone.tsx';
-import { nomOffre } from '../lib/abonnement.ts';
+import { ESSAI_CARTE_JOURS, nomOffre } from '../lib/abonnement.ts';
 import type { Periode, PlanPayant } from '../lib/abonnement.ts';
 import { nomSaisi } from '../lib/valider.ts';
 import { adresseSuggeree, nomDansAdresse, nomDansLien } from './adresse.ts';
@@ -79,7 +79,7 @@ interface Etat {
   renvoye: string;
   /** Le formulaire dont on se sert : lui seul parle aux lecteurs d'écran, l'autre affiche le même état en silence. */
   actif: string;
-  /** L'offre payante dont on a pris le bouton dans les prix : on commence en Gratuit, le champ dit où l'activer ensuite. */
+  /** L'offre dont on a pris le bouton dans les prix : le champ la rappelle, elle se choisit en arrivant dans la page. */
   offre: PlanPayant | '';
   /** La période lue dans les prix au moment du choix : la note la reprend. */
   periode: Periode;
@@ -292,7 +292,7 @@ export function Reserver({ api, note, apercu, id, grand, premier }: { api: ApiAc
               {mots.duree}
               {!e.fermee && <>{mots.duree && ' '}<button type="button" className="hl-lien-texte" onClick={() => changer({ etape: 'email', correction: true, email: e.envoyee, signalee: '', quitte: '', erreur: '', focus: moi })}>{l('Mauvaise adresse ?', 'Wrong address?')}</button></>}
             </p>
-            {e.offre && mode === 'libre' && <p className="hl-reserver-renvoi">{l(`Ensuite, active ${offreLue(e, langue)} dans tes réglages.`, `Then turn on ${offreLue(e, langue)} in your settings.`)}</p>}
+            {e.offre && mode === 'libre' && <p className="hl-reserver-renvoi">{l(`Ensuite, choisis ${offreLue(e, langue)} : ${ESSAI_CARTE_JOURS} jours offerts.`, `Then pick ${offreLue(e, langue)}: ${ESSAI_CARTE_JOURS} days free.`)}</p>}
             {e.erreur && <p className="hl-reserver-erreur" role={parle ? 'alert' : undefined}>{e.erreur}</p>}
           </div>
         </div>
@@ -388,7 +388,7 @@ export function Reserver({ api, note, apercu, id, grand, premier }: { api: ApiAc
         ? <p className="hl-reserver-note">{mots.rassure} <a href={l('/legal/confidentialite', '/legal/privacy')}>{l('Confidentialité', 'Privacy')}</a></p>
         : note && !e.ancien && <p className="hl-reserver-note">{e.offre && mode === 'libre'
           // Le chemin du retour vers les prix : on n'a pas à remonter toute la page pour changer d'avis.
-          ? l(<>Tu commences en Gratuit, puis tu actives {offreLue(e, langue)} dans tes réglages. <a href="#prix">Revoir les offres</a></>, <>You start on Free, then turn on {offreLue(e, langue)} in your settings. <a href="#prix">See the plans again</a></>)
+          ? l(<>Tu choisis {offreLue(e, langue)} en arrivant, avec {ESSAI_CARTE_JOURS} jours offerts. <a href="#prix">Revoir les offres</a></>, <>You pick {offreLue(e, langue)} when you arrive, with a {ESSAI_CARTE_JOURS}-day free trial. <a href="#prix">See the plans again</a></>)
           : note}</p>}
     </form>
   );

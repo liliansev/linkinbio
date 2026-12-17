@@ -38,6 +38,7 @@ import { useCouche } from './couches.ts';
 import { AnneauDemarrage, noterPartage, useDemarrage } from './BienDemarrer.tsx';
 import { AppelEssai, AppelOffre, FournisseurOffre } from './offre.tsx';
 import { FenetreOffres, RetourPaiement } from './Offres.tsx';
+import { CarteInscription } from './CarteInscription.tsx';
 import { nomApres } from './Facturation.tsx';
 import type { Fonction, PlanPayant } from '../lib/abonnement.ts';
 import { FONCTIONS, OFFRES, joursStats, nomOffre as nomOffreDe, offreSuivante, peut } from '../lib/abonnement.ts';
@@ -251,6 +252,8 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
   ecrireRef.current = ecrire;
   // Le compte peut-il prendre une offre : le paiement est branché, et ce n'est pas le compte principal, qui a tout.
   const peutAcheter = initial.paiement && !initial.compte.principal;
+  // Arrivé sans offre (la carte à l'inscription) : l'écran du choix tient jusqu'à ce que le retour de Creem soit lu.
+  const porteCarte = useRef(!!initial.abonnement.carte);
   const ouvrirOffres = (pour?: Fonction, vers?: PlanPayant, suite?: SuiteAchat) => setOffres({ pour, vers, suite });
   // L'offre du dessus, en une ligne : rien pour le compte principal, ni au-dessus de Pro, ni pendant une résiliation ou un impayé,
   // ni juste après un achat (24 octobre 2026) : on vient de prendre Starter, Pro ne se propose pas aussitôt.
@@ -760,6 +763,25 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
 
   if (!cguAJour) return <LangueSite.Provider value={reglages.langue}><DeviseSite.Provider value={devise}><AccepterCgu accepter={async () => { await api.accepterCgu(); setCguAJour(true); }} deconnexion={deconnexion} /></DeviseSite.Provider></LangueSite.Provider>;
 
+  // La carte à l'inscription (17 décembre 2026) : un compte neuf sans abonnement choisit son offre avant tout. Au retour
+  // de Creem, l'écran reste le temps que le webhook arrive et que la fenêtre du retour se ferme.
+  if (peutAcheter && (abonnement.carte || (porteCarte.current && retour))) return (
+    <LangueSite.Provider value={reglages.langue}><DeviseSite.Provider value={devise}>
+      {/* Les fenêtres des offres et du retour prennent les couleurs du back office depuis `.adm`. */}
+      <div className="adm font-sans text-white antialiased">
+      <CarteInscription joursOfferts={initial.joursOfferts ?? 0} deja={!!abonnement.statut} voirOffres={() => ouvrirOffres()} deconnexion={deconnexion} />
+      {offres && !retour && (
+        <FenetreOffres onFermer={() => setOffres(null)} abonnement={abonnement} enVente={initial.enVente} ouvrirPaiement={api.ouvrirPaiement}
+          joursOfferts={initial.joursOfferts ?? 0} sansGratuit />
+      )}
+      {retour && (
+        <RetourPaiement achat={retour.achat} etape={retour.etape}
+          onFermer={() => { retourFerme.current = true; setRetour(null); }} />
+      )}
+      </div>
+    </DeviseSite.Provider></LangueSite.Provider>
+  );
+
   // Au bureau, le message se pose en bas à droite (`.adm-toast` dans admin.css), hors de la liste des blocs : il ne couvre
   // jamais la rangée qu'on règle.
   const bulle = toast && (
@@ -1090,7 +1112,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
       {/* Les offres et le retour de Creem s'ouvrent par-dessus l'écran en cours, qu'on retrouve en les fermant. Le message attend
           qu'ils se ferment : posé dessus, il n'aurait pas la main (le focus tourne dans la fenêtre). */}
       {offres && (
-        <FenetreOffres onFermer={() => setOffres(null)} abonnement={abonnement} enVente={initial.enVente} pour={offres.pour} vers={offres.vers} apresAchat={offres.suite}
+        <FenetreOffres onFermer={() => setOffres(null)} abonnement={abonnement} enVente={initial.enVente} pour={offres.pour} vers={offres.vers} apresAchat={offres.suite} joursOfferts={initial.joursOfferts ?? 0} sansGratuit={!!abonnement.sansGratuit}
           ouvrirPaiement={api.ouvrirPaiement} avantDePartir={avantDePartir} apercu={apercuAvec}
           resilier={resilier} ouvrirPortail={api.ouvrirPortail} resiliation={offres.resilier} />
       )}

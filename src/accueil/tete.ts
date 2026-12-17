@@ -18,14 +18,14 @@ const MOTS = {
   en: {
     titre: 'Hopla · the link in bio page that adapts to every visitor',
     /** Pour les résultats de recherche : moins de 160 caractères. */
-    resume: 'Your link in bio page for Instagram, TikTok or YouTube. It reorders itself by network and time of day and opens your links in their apps. Free.',
+    resume: 'Your link in bio page for Instagram, TikTok or YouTube. It reorders itself by network and time of day and opens your links in their apps. 7-day free trial.',
     alt: 'Hopla, the link in bio page that adapts to every visitor: three Hopla pages on phones.',
     categorie: 'Link in bio page for social media profiles', parAn: 'per year', parMois: 'per month',
     locale: 'en_US', autre: 'fr_FR', html: 'en-US',
   },
   fr: {
     titre: 'Hopla · la page de liens qui s’adapte à chaque visiteur',
-    resume: 'Ta page de liens pour ta bio Instagram, TikTok ou YouTube. Elle se réorganise selon le réseau et l’heure et ouvre tes liens dans leurs apps. Gratuit.',
+    resume: 'Ta page de liens pour ta bio Instagram, TikTok ou YouTube. Elle se réorganise selon le réseau et l’heure et ouvre tes liens dans leurs apps. 7 jours offerts.',
     alt: 'Hopla, la page de liens qui s’adapte à chaque visiteur : trois pages Hopla sur des téléphones.',
     categorie: 'Page de liens pour la bio des réseaux sociaux', parAn: 'par an', parMois: 'par mois',
     locale: 'fr_FR', autre: 'en_US', html: 'fr-FR',
@@ -53,7 +53,6 @@ const donnees = (langue: Langue, mode: Inscription) => {
         applicationCategory: 'BusinessApplication', applicationSubCategory: m.categorie, operatingSystem: 'Web, iOS, Android',
         inLanguage: m.html, description: DESCRIPTION[langue], featureList: FONCTIONS[langue], publisher: { '@id': `${racine}#organisation` },
         offers: [
-          { '@type': 'Offer', name: nomOffre('gratuit', langue), price: '0', priceCurrency: langue === 'en' ? 'USD' : 'EUR', description: phrase('gratuit') },
           // Les offres en vente, au mois et à l'an ; Premium attend son nom de domaine.
           ...PLANS_PAYANTS.filter(p => OFFRES[p].enVente).flatMap(p => PERIODES.map(periode => ({
             '@type': 'Offer', name: `${nomOffre(p, langue)}, ${periode === 'an' ? m.parAn : m.parMois}`, price: String(OFFRES[p].prix[periode]), priceCurrency: langue === 'en' ? 'USD' : 'EUR', description: phrase(p),

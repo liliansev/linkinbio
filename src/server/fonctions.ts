@@ -224,7 +224,7 @@ function etat(compte: string): EtatAdmin {
     compte: { ...pageDuCompte(c), email: c.email, plan: abonnement.plan }, cguAJour: cguAJour(compte),
     domaines: !!domaines.cibleDomaines() && d.domaine,
     pages: db.pagesDe(c).map(p => ({ id: p.id, pseudo: p.pseudo, courante: p.id === c.id, enLigne: pageEnLigne(p) })), pagesMax: d.pages ? MAX_PAGES : 1,
-    abonnement, paiement: !db.duPrincipal(c) && !!creem.config(process.env), enVente: creem.offresEnVente(process.env), devise: deviseDuCompte(c), droits: d,
+    abonnement, paiement: !db.duPrincipal(c) && !!creem.config(process.env), enVente: creem.offresEnVente(process.env), joursOfferts: creem.joursOfferts(process.env), devise: deviseDuCompte(c), droits: d,
   };
 }
 

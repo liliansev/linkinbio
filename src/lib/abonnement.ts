@@ -6,8 +6,9 @@
  * d'un abonnement. Le compte principal (Lilian) a tout, sans abonnement.
  * Gratuit garde l'essentiel pour rester en ligne : cinq blocs, la page selon le
  * réseau du visiteur (la promesse de Hopla), tous les thèmes et la mention Hopla.
- * Chaque inscription commence par 14 jours de Pro, sans carte (25 octobre 2026,
- * choisi par Lilian) : voir `ESSAI_JOURS`.
+ * Depuis le 17 décembre 2026 (`DEBUT_CARTE`), une inscription n'a plus Gratuit :
+ * elle choisit une offre, carte demandée chez Creem, avec `ESSAI_CARTE_JOURS` jours
+ * offerts. Les comptes d'avant gardent Gratuit et leurs 14 jours de Pro (`ESSAI_JOURS`).
  */
 
 /** Un prix en euros à la française : « 9 € », « 86,40 € » (espace insécable avant le symbole). */
@@ -348,6 +349,16 @@ export const DEBUT_ESSAI = Date.UTC(2026, 9, 25, 20, 30);
 /** L'offre d'un essai. */
 export const PLAN_ESSAI: PlanPayant = 'pro';
 
+/**
+ * La carte à l'inscription (17 décembre 2026, demandé par Lilian : « on demande la carte directement […] ils ont une
+ * semaine gratuite », pour écarter les comptes douteux). Un compte créé depuis `DEBUT_CARTE` n'a plus d'essai sans carte
+ * ni d'offre Gratuite : il choisit une offre, laisse sa carte chez Creem, et ses `ESSAI_CARTE_JOURS` premiers jours sont
+ * offerts (l'essai est porté par les produits Creem, `trial_period_days`). Tant qu'il n'a ni abonnement ni offre offerte,
+ * sa page n'est pas en ligne et le back office lui demande de choisir. Les comptes d'avant gardent ce qu'ils avaient.
+ */
+export const DEBUT_CARTE = Date.UTC(2026, 11, 17, 13, 0);
+export const ESSAI_CARTE_JOURS = 7;
+
 /** Ce compte peut-il se servir de cette fonction ? `cree` : la création du compte (ms), pour les pages d'avant. */
 export function peut(plan: Plan, f: Fonction, cree = Number.POSITIVE_INFINITY): boolean {
   if (rang(plan) >= rang(FONCTIONS[f])) return true;
@@ -389,6 +400,10 @@ export interface Abonnement {
   offerte: OffreOfferte | null;
   /** La fin (ms) de l'essai de Pro, tant qu'il court et qu'il donne plus que l'abonnement et l'offre offerte ; null sinon. */
   essai?: number | null;
+  /** Un compte d'après `DEBUT_CARTE` sans abonnement ni offre offerte : sa page attend qu'il choisisse une offre. */
+  carte?: boolean;
+  /** Un compte d'après `DEBUT_CARTE` (avec le paiement branché) : il n'a pas d'offre Gratuite, ni à choisir ni pour finir. */
+  sansGratuit?: boolean;
 }
 
 /** L'offre du compte sans son essai : ce qu'il paie, ou ce qu'on lui offre au-dessus. Ce qui reste à la fin de l'essai. */
