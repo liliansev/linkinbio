@@ -1,5 +1,5 @@
 import { DESCRIPTION, FONCTIONS, questions } from '../accueil/textes.ts';
-import { OFFRES, OFFRES_EN, PLANS, avantage, euros, montant, nomOffre } from '../lib/abonnement.ts';
+import { ESSAI_CARTE_JOURS, OFFRES, OFFRES_EN, PLANS_PAYANTS, avantage, euros, montant, nomOffre } from '../lib/abonnement.ts';
 import { DOCUMENTS } from '../lib/legal.ts';
 import { LEGAL_EN, cheminLegal } from '../lib/legal-en.ts';
 import { ORIGINE_ADMIN, ORIGINE_PUBLIQUE, PRINCIPAL, SITE_LILIAN } from '../lib/types.ts';
@@ -82,9 +82,11 @@ ${FONCTIONS.en.map(f => `- ${f}`).join('\n')}
 
 ## Pricing
 
-${PLANS.map(p => {
+Every plan starts with a ${ESSAI_CARTE_JOURS}-day free trial; a card is required at sign-up, nothing is charged before the trial ends.
+
+${PLANS_PAYANTS.map(p => {
   const o = OFFRES[p];
-  const prix = p === 'gratuit' ? `${montant(0, 'en', 'USD')}, forever` : `${montant(o.prix.mois, 'en', 'USD')} per month, or ${montant(o.prix.an, 'en', 'USD')} per year (${euros(o.prix.mois, 'en')} and ${euros(o.prix.an, 'en')} in France)${o.enVente ? '' : ' (coming soon)'}`;
+  const prix = `${montant(o.prix.mois, 'en', 'USD')} per month, or ${montant(o.prix.an, 'en', 'USD')} per year (${euros(o.prix.mois, 'en')} and ${euros(o.prix.an, 'en')} in France)${o.enVente ? '' : ' (coming soon)'}`;
   return `- ${nomOffre(p, 'en')}: ${prix}. ${OFFRES_EN[p].phrase}\n${o.avantages.map(a => `  - ${avantage(a, 'en')}`).join('\n')}`;
 }).join('\n')}
 

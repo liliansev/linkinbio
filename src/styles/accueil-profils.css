@@ -210,7 +210,8 @@
 .hl-humain .hl-periode button:hover { color: #20241f; }
 .hl-humain .hl-periode button[aria-checked='true'] { color: #20241f; box-shadow: 0 1px 2px rgb(0 0 0 / .1), 0 0 0 1px #cfcdc1; }
 .hl-humain .hl-periode-gain { display: inline-block; margin-left: 8px; padding: 3px 7px; border-radius: 6px; background: #e3fc96; color: #233016; font-size: 13px; font-weight: 650; line-height: 1.2; }
-.hl-humain .hl-offres { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-top: 36px; margin-bottom: 28px; }
+/* Deux offres depuis le 17 décembre 2026 (plus de Gratuit) : deux colonnes. */
+.hl-humain .hl-offres { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; margin-top: 36px; margin-bottom: 28px; }
 .hl-humain .hl-offres.hl-offres-serveur { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
 @media (min-width: 900px) { .hl-humain .hl-offres.hl-offres-serveur { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .hl-humain .hl-offre.hl-offre-charge { background: transparent; border-color: transparent; }
@@ -585,7 +586,7 @@ html:has(.hl-humain) { scroll-padding-top: 96px; }
    dessous : plus de libellé coupé en quatre lignes. L'en-tête des offres reste collé sous la barre. */
 @media (max-width: 599px) {
   .hl-tableau table, .hl-tableau :is(thead, tbody, tfoot) { display: block; }
-  .hl-tableau tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hl-tableau tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hl-tableau tbody th a { display: inline-block; padding-block: 13px; margin-block: -13px; }
   .hl-tableau thead { position: sticky; top: 86px; z-index: 2; background: #fff; }
   .hl-tableau thead :is(th, td) { position: static; }

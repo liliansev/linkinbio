@@ -558,7 +558,7 @@ test('offres : la page de paiement, le changement d’offre et le portail passen
 });
 
 /** Une boutique Creem pour les tests : ses produits se relisent, se listent et se créent comme par l'API. */
-function boutiqueCreem(produits: Record<string, { price: number; billing_period: string; name?: string; status?: string; billing_type?: string; currency?: string }>) {
+function boutiqueCreem(produits: Record<string, { price: number; billing_period: string; name?: string; status?: string; billing_type?: string; currency?: string; trial_period_days?: number | null }>) {
   const appels: { chemin: string; methode: string; cle: string | null; corps: any }[] = [];
   let n = 0;
   const decrire = (id: string) => ({ id, name: '', currency: 'EUR', billing_type: 'recurring', status: 'active', ...produits[id] });
@@ -568,11 +568,12 @@ function boutiqueCreem(produits: Record<string, { price: number; billing_period:
     appels.push({ chemin, methode, cle: new Headers(init.headers).get('Idempotency-Key'), corps });
     if (methode === 'POST' && chemin === '/v1/products') {
       const id = `prod_neuf_${++n}`;
-      produits[id] = { price: corps.price, billing_period: corps.billing_period, name: corps.name, currency: corps.currency };
+      produits[id] = { price: corps.price, billing_period: corps.billing_period, name: corps.name, currency: corps.currency, trial_period_days: corps.trial_period_days ?? null };
       return Response.json(decrire(id));
     }
     if (chemin === '/v1/products/search') return Response.json({ items: Object.keys(produits).map(decrire), pagination: { current_page: 1, next_page: null } });
     const id = chemin.replace('/v1/products/', '');
+    if (methode === 'PATCH' && produits[id]) Object.assign(produits[id], corps);
     return produits[id] ? Response.json(decrire(id)) : new Response('not found', { status: 404 });
   }) as typeof fetch;
   return { appels, fetchFaux, produits, crees: () => appels.filter(a => a.methode === 'POST') };
@@ -594,6 +595,10 @@ test('offres : « Créer les offres dans Creem » crée ce qui manque, une fois,
   assert.deepEqual(crees().map(a => a.cle), ['hopla-starter-mois-900', 'hopla-starter-an-7900', 'hopla-pro-an-16900', 'hopla-starter-mois-900-usd', 'hopla-starter-an-7900-usd', 'hopla-pro-mois-1900-usd', 'hopla-pro-an-16900-usd']);
   assert.equal(crees()[0].corps.billing_period, 'every-month');
   assert.equal(crees()[0].corps.tax_mode, 'inclusive');
+  // La carte à l'inscription (17 décembre 2026) : chaque produit porte ses sept jours offerts, l'ancien Pro repris les reçoit.
+  assert.deepEqual(crees().map(a => a.corps.trial_period_days), [7, 7, 7, 7, 7, 7, 7]);
+  assert.deepEqual(appels.filter(a => a.methode === 'PATCH').map(a => [a.chemin, a.corps]), [['/v1/products/prod_mois', { trial_period_days: 7 }]]);
+  assert.equal(creem.joursOfferts(env), 7);
   assert.equal(etat.find(e => e.plan === 'pro' && e.periode === 'mois')?.produit, 'prod_mois', 'l’ancien Pro au bon prix est repris');
   assert.equal(etat.find(e => e.plan === 'pro' && e.periode === 'an')?.produit, 'prod_neuf_3');
   assert.equal(etat.find(e => e.plan === 'premium' && e.periode === 'an')?.produit, null);
@@ -1756,7 +1761,9 @@ test('essai : 14 jours de Pro à l’inscription, puis Gratuit et ses cinq blocs
   const envois: any[] = [];
   const fetchFaux = (async (_: string, init: RequestInit) => { envois.push(JSON.parse(String(init.body))); return new Response('{}'); }) as typeof fetch;
 
-  const ines = db.creerCompte('ines@exemple.fr', 'ines', t);
+  // L'essai sans carte d'avant le 17 décembre 2026 : les comptes de ce temps-là le gardent.
+  const avecEssai = (c: { id: string }) => { db.base().prepare('UPDATE comptes SET essai_jusqu = ? WHERE id = ?').run(t + 14 * jour, c.id); return db.compteParId(c.id)!; };
+  const ines = avecEssai(db.creerCompte('ines@exemple.fr', 'ines', t));
   const a = db.abonnement(ines, t);
   assert.equal(a.plan, 'pro');
   assert.equal(a.payee, 'gratuit');
@@ -1787,7 +1794,7 @@ test('essai : 14 jours de Pro à l’inscription, puis Gratuit et ses cinq blocs
   assert.equal(await envoyerFinsDEssai(env, fetchFaux, t + 15 * jour), 0);
 
   // Qui a pris une offre pendant l'essai n'est pas relancé ; l'offre prend la suite de l'essai.
-  const max = db.creerCompte('max@exemple.fr', 'max', t);
+  const max = avecEssai(db.creerCompte('max@exemple.fr', 'max', t));
   db.offrir(max.id, 'starter', null, t);
   assert.equal(db.abonnement(db.compteParId(max.id)!, t).plan, 'pro', 'l’essai passe devant une offre en dessous');
   assert.equal(await envoyerFinsDEssai(env, fetchFaux, t + 14 * jour + 1), 0);
@@ -1797,6 +1804,48 @@ test('essai : 14 jours de Pro à l’inscription, puis Gratuit et ses cinq blocs
   const ancienne = { ...db.compteParId(ines.id)!, cree: DEBUT_ESSAI - 1 };
   assert.equal(droits(ancienne, env, t + 15 * jour).blocs, true);
   assert.equal(db.abonnement(db.compteParId(P)!, t).essai, null);
+});
+
+test('carte à l’inscription : un compte neuf n’est en ligne qu’avec une offre, ses jours offerts viennent de Creem', async () => {
+  const { pageEnLigne } = await import('./droits.ts');
+  const { DEBUT_CARTE } = await import('../lib/abonnement.ts');
+  const avant = { ...process.env };
+  Object.assign(process.env, { CREEM_API_KEY: 'creem_test_x', CREEM_WEBHOOK_SECRET: 'whsec_test' });
+  try {
+    const jour = 86_400_000, t = DEBUT_CARTE + jour;
+    const lea = db.creerCompte('lea@exemple.fr', 'lea', t);
+    assert.equal(lea.essai_jusqu, null, 'plus d’essai sans carte');
+    let a = db.abonnement(lea, t);
+    assert.equal(a.carte, true);
+    assert.equal(a.sansGratuit, true);
+    assert.equal(pageEnLigne(lea, process.env, t), false, 'sans offre, la page n’est pas en ligne');
+
+    // La carte laissée chez Creem : l'abonnement commence par ses jours offerts (`trialing`), la page est en ligne.
+    db.appliquerAbonnement(lea.id, { client: 'cust_1', abonnement: 'sub_1', statut: 'trialing', finPeriode: t + 7 * jour, maj: t });
+    a = db.abonnement(db.compteParId(lea.id)!, t);
+    assert.equal(a.carte, undefined);
+    assert.notEqual(a.plan, 'gratuit');
+    assert.equal(pageEnLigne(db.compteParId(lea.id)!, process.env, t), true);
+    // Résilié pendant l'essai : à sa fin, pas de Gratuit, la page attend de nouveau, rien n'est effacé.
+    db.appliquerAbonnement(lea.id, { client: 'cust_1', abonnement: 'sub_1', statut: 'canceled', finPeriode: t + 7 * jour, maj: t + jour });
+    assert.equal(pageEnLigne(db.compteParId(lea.id)!, process.env, t + 2 * jour), true);
+    assert.equal(db.abonnement(db.compteParId(lea.id)!, t + 8 * jour).carte, true);
+    assert.equal(pageEnLigne(db.compteParId(lea.id)!, process.env, t + 8 * jour), false);
+
+    // Une offre offerte depuis Comptes suffit, comme avant.
+    const tom = db.creerCompte('tom@exemple.fr', 'tom', t);
+    db.offrir(tom.id, 'starter', null, t);
+    assert.equal(pageEnLigne(db.compteParId(tom.id)!, process.env, t), true);
+
+    // Un compte d'avant garde son Gratuit, et le compte principal n'est jamais concerné.
+    const ancien = db.creerCompte('ancien@exemple.fr', 'ancien', DEBUT_CARTE - jour);
+    assert.equal(db.abonnement(ancien, t).carte, undefined);
+    assert.equal(pageEnLigne(ancien, process.env, t), true);
+    assert.equal(db.abonnement(db.compteParId(P)!, t).carte, undefined);
+  } finally { process.env = avant; }
+  // Sans Creem (une instance auto-hébergée), rien n'est demandé.
+  const sansCreem = db.creerCompte('libre@exemple.fr', 'libre');
+  assert.equal(db.abonnement(sansCreem).carte, undefined);
 });
 
 test('statistiques fines : système, navigateur, langue et ville de chaque vue', async () => {

@@ -18,7 +18,7 @@ const tu = {
   partager: 'Partager cette page', copie: 'Lien copié', reseaux: 'Réseaux', verifie: 'Compte vérifié',
   confidentialite: 'Confidentialité', lienConfidentialite: '/legal/confidentialite', signaler: 'Signaler', signalerPage: 'Signaler cette page', creeTaPage: 'Crée ta page avec',
   // La barre Hopla des pages en Gratuit, à la première personne comme la mention d'avant : au tu comme au vous.
-  barreHopla: 'Créer ma page gratuitement',
+  barreHopla: 'Créer ma page',
   bientot: 'Bientôt', ouvert: 'C’est ouvert', ouvreLe: (quand: string) => `Ouvre le ${quand}`,
   prenom: 'Prénom', prenomAria: 'Ton prénom', email: 'ton@email.fr', emailAria: 'Ton adresse e-mail', inscrire: 'Je m’inscris',
   mention: 'Ton adresse sert seulement à recevoir ces e-mails. Désinscription en un clic, quand tu veux.',
@@ -72,7 +72,7 @@ const en: Textes = {
   rien: 'Nothing here yet.',
   partager: 'Share this page', copie: 'Link copied', reseaux: 'Social links', verifie: 'Verified account',
   confidentialite: 'Privacy', lienConfidentialite: '/legal/privacy', signaler: 'Report', signalerPage: 'Report this page', creeTaPage: 'Create your page with',
-  barreHopla: 'Create my free page',
+  barreHopla: 'Create my page',
   bientot: 'Coming soon', ouvert: 'It’s open', ouvreLe: (quand: string) => `Opens ${quand}`,
   prenom: 'First name', prenomAria: 'Your first name', email: 'you@email.com', emailAria: 'Your email address', inscrire: 'Sign me up',
   mention: 'Your address is only used to send you these emails. Unsubscribe in one click, anytime.',

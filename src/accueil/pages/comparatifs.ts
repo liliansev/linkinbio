@@ -32,10 +32,10 @@ export interface Comparatif {
 
 /** Les lignes que Hopla tient pour tous : sa promesse, sur laquelle les autres ne disent rien. */
 const PROMESSE = (nom: string): Ligne[] => [
-  ['Page rangée selon le réseau du visiteur', 'Oui, gratuit', `Pas annoncé par ${nom}`],
-  ['Liens ouverts dans leur app (YouTube, Spotify…)', 'Oui, gratuit', `Pas annoncé par ${nom}`],
+  ['Page rangée selon le réseau du visiteur', 'Oui', `Pas annoncé par ${nom}`],
+  ['Liens ouverts dans leur app (YouTube, Spotify…)', 'Oui', `Pas annoncé par ${nom}`],
 ];
-const HOPLA_PRIX = 'Gratuit, puis deux offres au mois ou à l’année';
+const HOPLA_PRIX = '7 jours offerts, puis deux offres au mois ou à l’année, dès 9 € par mois';
 const HOPLA_COMMISSION = 'Aucune : Hopla n’encaisse rien';
 
 const FR: Comparatif[] = [
@@ -47,7 +47,7 @@ const FR: Comparatif[] = [
     resume: 'Hopla vs Linktree, le comparatif : prix, commissions, stats, et ce que Hopla fait de plus, une page qui s’adapte au réseau de chaque visiteur.',
     lignes: [
       ['Prix', HOPLA_PRIX, 'Gratuit, puis 8 $, 15 $ ou 35 $ par mois'],
-      ['Offre gratuite', 'Oui, cinq blocs, les vingt-quatre thèmes', 'Oui, liens sans limite'],
+      ['Offre gratuite', 'Non, 7 jours offerts sur chaque offre', 'Oui, liens sans limite'],
       ['Commission sur tes ventes', HOPLA_COMMISSION, '12 % en gratuit, 9 % en Starter et Pro, 0 % en Premium'],
       ['Retirer la marque', 'Oui', 'Avec Pro, 15 $ par mois'],
       ['Programmer un lien', 'Oui', 'Avec Starter'],
@@ -58,7 +58,7 @@ const FR: Comparatif[] = [
     parties: [
       { titre: 'La même page pour tous, ou la bonne page pour chacun', texte: [
         'Sur Linktree, ton visiteur voit la même liste, qu’il arrive d’Instagram, de TikTok ou de LinkedIn. À lui de chercher le lien qui prolonge ce qu’il vient de voir.',
-        'Hopla reconnaît le réseau d’où il vient et met ce lien en premier : ton portfolio pour Instagram, tes coulisses pour TikTok, « Parlons de ton projet » pour LinkedIn. Un seul lien dans toutes tes bios, l’ordre change tout seul. C’est gratuit, pour toujours.',
+        'Hopla reconnaît le réseau d’où il vient et met ce lien en premier : ton portfolio pour Instagram, tes coulisses pour TikTok, « Parlons de ton projet » pour LinkedIn. Un seul lien dans toutes tes bios, l’ordre change tout seul. Sept jours offerts pour essayer, puis dès 9 € par mois.',
       ] },
       { titre: 'Des liens qui ne restent pas coincés', texte: [
         'Depuis Instagram ou TikTok, un lien s’ouvre d’habitude dans un petit navigateur où personne n’est connecté : ton visiteur ne peut pas s’abonner à ta chaîne YouTube ni ajouter ton titre sur Spotify. Hopla ouvre ces liens directement dans leur app.',
@@ -70,7 +70,7 @@ const FR: Comparatif[] = [
     pourEux: 'Si tu vends des produits numériques directement depuis ta page, sans boutique à toi, Linktree le fait et Hopla non : Hopla mène à ta boutique, il ne la remplace pas.',
     questions: [
       ['Comment passer de Linktree à Hopla ?', 'Colle ton adresse Linktree dans le champ de l’accueil : Hopla en garde le nom, s’il est libre. Ensuite, colle les adresses de tes liens, Hopla retrouve leurs titres tout seul. Il ne reste qu’à changer le lien de tes bios.'],
-      ['Hopla est-il gratuit comme Linktree ?', 'Oui. L’offre gratuite garde la page selon le réseau, les liens ouverts dans leur app et les vingt-quatre thèmes, avec cinq blocs. Chaque compte commence par 14 jours avec toutes les fonctions, sans carte.'],
+      ['Hopla est-il gratuit comme Linktree ?', 'Non. Chaque offre commence par 7 jours offerts, puis Starter coûte 9 € par mois, sans commission sur tes ventes. Nous demandons ta carte à l’inscription pour garder Hopla sans faux comptes : rien n’est prélevé avant la fin de l’essai.'],
       ['Puis-je garder mon nom ?', 'Si personne ne l’a pris sur Hopla, oui : ta page sera hopla.page/ton-nom.'],
     ],
   },
@@ -82,7 +82,7 @@ const FR: Comparatif[] = [
     resume: 'Hopla vs Beacons, le comparatif : prix, commission de 9 % sur les ventes, et une page de liens qui se range selon le réseau du visiteur avec Hopla.',
     lignes: [
       ['Prix', HOPLA_PRIX, 'Gratuit, puis 10 $, 30 $ ou 100 $ par mois'],
-      ['Offre gratuite', 'Oui, cinq blocs, les vingt-quatre thèmes', 'Oui, liens sans limite'],
+      ['Offre gratuite', 'Non, 7 jours offerts sur chaque offre', 'Oui, liens sans limite'],
       ['Commission sur tes ventes', HOPLA_COMMISSION, '9 % en gratuit et en Creator, 0 % dès 30 $ par mois'],
       ['Retirer la marque', 'Oui', 'Avec Creator Plus, 30 $ par mois'],
       ['Boutique intégrée', 'Non : Hopla mène à la tienne', 'Oui'],
@@ -108,12 +108,12 @@ const FR: Comparatif[] = [
     slug: 'stan',
     nom: 'Stan',
     qui: 'une boutique en lien de bio pour vendre des formations et des rendez-vous, née aux États-Unis',
-    chapo: 'Stan est une boutique : formations, rendez-vous payants, abonnements. Hopla est une page de liens qui s’adapte à chaque visiteur, avec une offre gratuite.',
-    resume: 'Hopla vs Stan Store, le comparatif : Stan démarre à 29 $ par mois sans offre gratuite ; Hopla est gratuit, puis 9 € par mois, sans commission.',
+    chapo: 'Stan est une boutique : formations, rendez-vous payants, abonnements. Hopla est une page de liens qui s’adapte à chaque visiteur, dès 9 € par mois.',
+    resume: 'Hopla vs Stan Store, le comparatif : Stan démarre à 29 $ par mois ; Hopla démarre à 9 € par mois, sans commission, après 7 jours offerts.',
     lignes: [
       ['Prix', HOPLA_PRIX, '29 $ ou 99 $ par mois'],
-      ['Offre gratuite', 'Oui, cinq blocs, les vingt-quatre thèmes', 'Non, 14 jours d’essai'],
-      ['Essai', '14 jours avec toutes les fonctions, sans carte', '14 jours'],
+      ['Offre gratuite', 'Non, 7 jours offerts sur chaque offre', 'Non, 14 jours d’essai'],
+      ['Essai', '7 jours offerts', '14 jours'],
       ['Commission sur tes ventes', HOPLA_COMMISSION, '0 % de Stan, frais de paiement en plus'],
       ['Vendre des formations', 'Non : Hopla mène à ta plateforme', 'Oui'],
       ['Prise de rendez-vous', 'Oui, ton Calendly ou Cal.com dans la page', 'Oui, avec son agenda'],
@@ -122,12 +122,12 @@ const FR: Comparatif[] = [
     parties: [
       { titre: 'Une boutique, ou une page de liens', texte: [
         'Stan remplace ta boutique : tu y vends tes formations et tes rendez-vous. Si tu vends déjà ailleurs, ou si tu ne vends pas encore, tu paies 29 $ par mois pour une page de liens.',
-        'Hopla commence gratuit. Ta page se range selon le réseau du visiteur, ouvre tes liens dans leur app, et mène à l’outil qui encaisse, que tu as déjà.',
+        'Hopla commence par 7 jours offerts. Ta page se range selon le réseau du visiteur, ouvre tes liens dans leur app, et mène à l’outil qui encaisse, que tu as déjà.',
       ] },
     ],
     pourEux: 'Si tu vends une formation en ligne ou des appels payants et que tu n’as pas de plateforme, Stan est fait pour ça.',
     questions: [
-      ['Hopla a-t-il une offre gratuite ?', 'Oui, pour toujours. Et chaque compte commence par 14 jours avec toutes les fonctions, sans carte.'],
+      ['Hopla a-t-il une offre gratuite ?', 'Non, mais chaque offre commence par 7 jours offerts, et Starter coûte 9 € par mois.'],
       ['Mon agenda peut-il s’ouvrir dans ma page ?', 'Oui : Calendly, Cal.com et Google Agenda s’ouvrent dans la page, sans quitter Hopla.'],
     ],
   },
@@ -135,11 +135,11 @@ const FR: Comparatif[] = [
     slug: 'lnk-bio',
     nom: 'Lnk.Bio',
     qui: 'une page de liens à petit prix, payée une fois pour toutes, née en Italie',
-    chapo: 'Lnk.Bio vend sa page de liens pour presque rien, une fois pour toutes. Hopla coûte plus cher passé l’offre gratuite, et fait ce que les autres ne font pas : s’adapter à chaque visiteur.',
-    resume: 'Hopla vs Lnk.Bio, le comparatif : prix à vie contre abonnement, et une page de liens qui se range selon le réseau du visiteur avec Hopla, gratuitement.',
+    chapo: 'Lnk.Bio vend sa page de liens pour presque rien, une fois pour toutes. Hopla est un abonnement, et fait ce que les autres ne font pas : s’adapter à chaque visiteur.',
+    resume: 'Hopla vs Lnk.Bio, le comparatif : prix à vie contre abonnement, et une page de liens qui se range selon le réseau du visiteur avec Hopla.',
     lignes: [
       ['Prix', HOPLA_PRIX, 'Gratuit, puis 0,99 $ par mois, ou 9,99 $ et 24,99 $ à vie'],
-      ['Offre gratuite', 'Oui, cinq blocs, les vingt-quatre thèmes', 'Oui, liens sans limite'],
+      ['Offre gratuite', 'Non, 7 jours offerts sur chaque offre', 'Oui, liens sans limite'],
       ['Retirer la marque', 'Oui', 'Avec Unique, 24,99 $ à vie'],
       ['Programmer un lien', 'Oui', 'Avec Mini'],
       ['Commission sur tes ventes', HOPLA_COMMISSION, 'Pas annoncé par Lnk.Bio'],
@@ -149,12 +149,12 @@ const FR: Comparatif[] = [
     parties: [
       { titre: 'Le moins cher, ou celui qui fait cliquer', texte: [
         'Pour une liste de liens qui ne bouge pas, Lnk.Bio est difficile à battre sur le prix.',
-        'Hopla part d’une autre question : combien de tes visiteurs trouvent le lien qu’ils cherchent ? Ta page se range selon le réseau d’où ils viennent et ouvre tes liens dans leur app, gratuitement. Les offres payantes ajoutent ta vitrine, tes stats en clair et une page qui suit l’heure.',
+        'Hopla part d’une autre question : combien de tes visiteurs trouvent le lien qu’ils cherchent ? Ta page se range selon le réseau d’où ils viennent et ouvre tes liens dans leur app. Les offres ajoutent ta vitrine, tes stats en clair et une page qui suit l’heure.',
       ] },
     ],
     pourEux: 'Si tu veux une liste de liens sans rien de plus, au plus bas prix et payée une fois, Lnk.Bio est un bon choix.',
     questions: [
-      ['Hopla a-t-il un prix à vie ?', 'Non : Hopla a une offre gratuite, puis des offres au mois ou à l’année. Le détail est dans les tarifs.'],
+      ['Hopla a-t-il un prix à vie ?', 'Non : Hopla a des offres au mois ou à l’année, chacune avec 7 jours offerts. Le détail est dans les tarifs.'],
     ],
   },
   {
@@ -165,7 +165,7 @@ const FR: Comparatif[] = [
     resume: 'Hopla vs Taplink, le comparatif : prix, blocs, paiements, et une page de liens qui se range selon le réseau de chaque visiteur avec Hopla.',
     lignes: [
       ['Prix', HOPLA_PRIX, 'Gratuit, puis environ 3 $ ou 9 $ par mois'],
-      ['Offre gratuite', 'Oui, cinq blocs, les vingt-quatre thèmes', 'Oui, avec moins de blocs'],
+      ['Offre gratuite', 'Non, 7 jours offerts sur chaque offre', 'Oui, avec moins de blocs'],
       ['Paiements dans la page', 'Non : Hopla mène à ta boutique', 'Oui, avec Business'],
       ['Commission sur tes ventes', HOPLA_COMMISSION, 'Aucune de Taplink, frais de paiement en plus'],
       ...PROMESSE('Taplink'),
@@ -186,7 +186,7 @@ const FR: Comparatif[] = [
     nom: 'Later Linkin.bio',
     qui: 'la page de liens de Later, l’outil de programmation de posts, née au Canada',
     chapo: 'Linkin.bio est la page de liens de Later, comprise dans ses offres de programmation de posts. Hopla est une page de liens seule, qui s’adapte à chaque visiteur.',
-    resume: 'Hopla vs Later Linkin.bio, le comparatif : Linkin.bio vient avec Later, dès 25 $ par mois ; Hopla est une page de liens seule, gratuite, puis 9 € par mois.',
+    resume: 'Hopla vs Later Linkin.bio, le comparatif : Linkin.bio vient avec Later, dès 25 $ par mois ; Hopla est une page de liens seule, dès 9 € par mois.',
     lignes: [
       ['Prix', HOPLA_PRIX, 'Compris dans Later, dès 25 $ par mois'],
       ['Vendu seul', 'Oui', 'Non, avec la programmation de posts'],
@@ -197,7 +197,7 @@ const FR: Comparatif[] = [
     parties: [
       { titre: 'Un outil de programmation, ou une page de liens', texte: [
         'Linkin.bio reprend ton fil Instagram et rend chaque post cliquable : c’est utile si tu programmes déjà tes posts avec Later. Sinon, tu paies un outil de programmation pour avoir une page de liens.',
-        'Hopla est une page de liens seule, gratuite pour commencer, qui se range selon le réseau du visiteur et ouvre tes liens dans leur app.',
+        'Hopla est une page de liens seule, avec 7 jours offerts pour commencer, qui se range selon le réseau du visiteur et ouvre tes liens dans leur app.',
       ] },
     ],
     pourEux: 'Si tu programmes déjà tes posts avec Later, Linkin.bio est compris : garde-le.',
@@ -214,12 +214,12 @@ const FR: Comparatif[] = [
  * et le nom de l'outil ne changent pas d'une langue à l'autre.
  */
 const PROMESSE_EN = (nom: string): Ligne[] => [
-  ['Page ordered by the visitor’s network', 'Yes, free', `Not advertised by ${nom}`],
-  ['Links open in their app (YouTube, Spotify…)', 'Yes, free', `Not advertised by ${nom}`],
+  ['Page ordered by the visitor’s network', 'Yes', `Not advertised by ${nom}`],
+  ['Links open in their app (YouTube, Spotify…)', 'Yes', `Not advertised by ${nom}`],
 ];
-const HOPLA_PRIX_EN = 'Free, then two plans, monthly or yearly';
+const HOPLA_PRIX_EN = '7-day free trial, then two plans, monthly or yearly, from $9 a month';
 const HOPLA_COMMISSION_EN = 'None: Hopla takes no payment';
-const GRATUIT_EN = 'Yes, five blocks, all twenty-four themes';
+const GRATUIT_EN = 'No, a 7-day free trial on every plan';
 
 const EN: Record<string, Omit<Comparatif, 'slug' | 'nom'>> = {
   linktree: {
@@ -239,7 +239,7 @@ const EN: Record<string, Omit<Comparatif, 'slug' | 'nom'>> = {
     parties: [
       { titre: 'The same page for everyone, or the right page for each', texte: [
         'On Linktree, your visitor sees the same list whether they come from Instagram, TikTok or LinkedIn. It’s up to them to find the link that follows what they just saw.',
-        'Hopla recognizes the network they come from and puts that link first: your portfolio for Instagram, behind the scenes for TikTok, “Let’s talk about your project” for LinkedIn. One link in every bio, the order changes on its own. It’s free, forever.',
+        'Hopla recognizes the network they come from and puts that link first: your portfolio for Instagram, behind the scenes for TikTok, “Let’s talk about your project” for LinkedIn. One link in every bio, the order changes on its own. Seven days free to try it, then from $9 a month.',
       ] },
       { titre: 'Links that don’t get stuck', texte: [
         'From Instagram or TikTok, a link usually opens in a small browser where nobody is signed in: your visitor can’t subscribe to your YouTube channel or save your track on Spotify. Hopla opens these links right in their app.',
@@ -251,7 +251,7 @@ const EN: Record<string, Omit<Comparatif, 'slug' | 'nom'>> = {
     pourEux: 'If you sell digital products directly from your page, without a store of your own, Linktree does it and Hopla doesn’t: Hopla leads to your store, it doesn’t replace it.',
     questions: [
       ['How do I switch from Linktree to Hopla?', 'Paste your Linktree address in the field on the home page: Hopla keeps the name, if it’s free. Then paste your links’ addresses, Hopla finds their titles on its own. All that’s left is changing the link in your bios.'],
-      ['Is Hopla free like Linktree?', 'Yes. The free plan keeps the page by network, links opening in their app and all twenty-four themes, with five blocks. Every account starts with 14 days of every feature, no card needed.'],
+      ['Is Hopla free like Linktree?', 'No. Every plan starts with a 7-day free trial, then Starter is $9 a month, with no commission on your sales. We ask for your card at sign-up to keep Hopla free of fake accounts: nothing is charged before the trial ends.'],
       ['Can I keep my name?', 'If nobody has taken it on Hopla, yes: your page will be hopla.page/your-name.'],
     ],
   },
@@ -285,12 +285,12 @@ const EN: Record<string, Omit<Comparatif, 'slug' | 'nom'>> = {
   },
   stan: {
     qui: 'a link in bio store to sell courses and bookings, born in the United States',
-    chapo: 'Stan is a store: courses, paid calls, memberships. Hopla is a link in bio page that adapts to each visitor, with a free plan.',
-    resume: 'Hopla vs Stan Store: Stan starts at $29 a month with no free plan; Hopla is free, then $9 a month, with no commission.',
+    chapo: 'Stan is a store: courses, paid calls, memberships. Hopla is a link in bio page that adapts to each visitor, from $9 a month.',
+    resume: 'Hopla vs Stan Store: Stan starts at $29 a month; Hopla starts at $9 a month, with no commission, after a 7-day free trial.',
     lignes: [
       ['Price', HOPLA_PRIX_EN, '$29 or $99 a month'],
       ['Free plan', GRATUIT_EN, 'No, a 14-day trial'],
-      ['Trial', '14 days of every feature, no card needed', '14 days'],
+      ['Trial', '7 days free', '14 days'],
       ['Commission on your sales', HOPLA_COMMISSION_EN, '0% from Stan, plus payment fees'],
       ['Sell courses', 'No: Hopla leads to your platform', 'Yes'],
       ['Bookings', 'Yes, your Calendly or Cal.com inside the page', 'Yes, with its own calendar'],
@@ -299,19 +299,19 @@ const EN: Record<string, Omit<Comparatif, 'slug' | 'nom'>> = {
     parties: [
       { titre: 'A store, or a link in bio page', texte: [
         'Stan replaces your store: you sell your courses and your calls there. If you already sell elsewhere, or don’t sell yet, you pay $29 a month for a link in bio page.',
-        'Hopla starts free. Your page reorders itself by the visitor’s network, opens your links in their app, and leads to the tool that takes the payment, the one you already have.',
+        'Hopla starts with a 7-day free trial. Your page reorders itself by the visitor’s network, opens your links in their app, and leads to the tool that takes the payment, the one you already have.',
       ] },
     ],
     pourEux: 'If you sell an online course or paid calls and don’t have a platform, Stan is built for that.',
     questions: [
-      ['Does Hopla have a free plan?', 'Yes, forever. And every account starts with 14 days of every feature, no card needed.'],
+      ['Does Hopla have a free plan?', 'No, but every plan starts with a 7-day free trial, and Starter is $9 a month.'],
       ['Can my calendar open inside my page?', 'Yes: Calendly, Cal.com and Google Calendar open inside the page, without leaving Hopla.'],
     ],
   },
   'lnk-bio': {
     qui: 'a low-cost link in bio page, paid once and for all, born in Italy',
-    chapo: 'Lnk.Bio sells its link in bio page for almost nothing, once and for all. Hopla costs more past the free plan, and does what the others don’t: adapt to each visitor.',
-    resume: 'Hopla vs Lnk.Bio: lifetime price versus subscription, and a link in bio page that reorders itself by the visitor’s network with Hopla, for free.',
+    chapo: 'Lnk.Bio sells its link in bio page for almost nothing, once and for all. Hopla is a subscription, and does what the others don’t: adapt to each visitor.',
+    resume: 'Hopla vs Lnk.Bio: lifetime price versus subscription, and a link in bio page that reorders itself by the visitor’s network with Hopla.',
     lignes: [
       ['Price', HOPLA_PRIX_EN, 'Free, then $0.99 a month, or $9.99 and $24.99 for life'],
       ['Free plan', GRATUIT_EN, 'Yes, unlimited links'],
@@ -324,12 +324,12 @@ const EN: Record<string, Omit<Comparatif, 'slug' | 'nom'>> = {
     parties: [
       { titre: 'The cheapest, or the one that gets clicks', texte: [
         'For a list of links that never changes, Lnk.Bio is hard to beat on price.',
-        'Hopla starts from another question: how many of your visitors find the link they’re looking for? Your page reorders itself by the network they come from and opens your links in their app, for free. The paid plans add your storefront, analytics in plain words and a page that follows the time of day.',
+        'Hopla starts from another question: how many of your visitors find the link they’re looking for? Your page reorders itself by the network they come from and opens your links in their app. The plans add your storefront, analytics in plain words and a page that follows the time of day.',
       ] },
     ],
     pourEux: 'If you want a list of links and nothing more, at the lowest price and paid once, Lnk.Bio is a good choice.',
     questions: [
-      ['Does Hopla have a lifetime price?', 'No: Hopla has a free plan, then monthly or yearly plans. The details are in the pricing.'],
+      ['Does Hopla have a lifetime price?', 'No: Hopla has monthly or yearly plans, each with a 7-day free trial. The details are in the pricing.'],
     ],
   },
   taplink: {
@@ -357,7 +357,7 @@ const EN: Record<string, Omit<Comparatif, 'slug' | 'nom'>> = {
   later: {
     qui: 'the link in bio page from Later, the post scheduling tool, born in Canada',
     chapo: 'Linkin.bio is Later’s link in bio page, included in its post scheduling plans. Hopla is a standalone link in bio page that adapts to each visitor.',
-    resume: 'Hopla vs Later Linkin.bio: Linkin.bio comes with Later, from $25 a month; Hopla is a standalone link in bio page, free, then $9 a month.',
+    resume: 'Hopla vs Later Linkin.bio: Linkin.bio comes with Later, from $25 a month; Hopla is a standalone link in bio page, from $9 a month.',
     lignes: [
       ['Price', HOPLA_PRIX_EN, 'Included in Later, from $25 a month'],
       ['Sold on its own', 'Yes', 'No, with post scheduling'],
@@ -368,7 +368,7 @@ const EN: Record<string, Omit<Comparatif, 'slug' | 'nom'>> = {
     parties: [
       { titre: 'A scheduling tool, or a link in bio page', texte: [
         'Linkin.bio mirrors your Instagram feed and makes each post clickable: useful if you already schedule your posts with Later. Otherwise, you pay for a scheduling tool to get a link in bio page.',
-        'Hopla is a standalone link in bio page, free to start, that reorders itself by the visitor’s network and opens your links in their app.',
+        'Hopla is a standalone link in bio page, with a 7-day free trial to start, that reorders itself by the visitor’s network and opens your links in their app.',
       ] },
     ],
     pourEux: 'If you already schedule your posts with Later, Linkin.bio is included: keep it.',

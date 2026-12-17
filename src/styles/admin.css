@@ -724,7 +724,7 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 .adm-offres-periodes > button:hover { color: #0a0a0a; }
 .adm-offres-periodes > button[aria-checked='true'] { background: #fff; color: var(--adm-bleu); font-weight: 500; box-shadow: 0 1px 2px rgb(10 10 10 / 0.1), 0 0 0 1px rgb(10 10 10 / 0.06); }
 .adm-offres-entete-mobile { flex: none; padding: 4px 16px 12px; }
-.adm-offres-onglets { display: grid; height: 45px; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 8px; border-bottom: 1px solid #ececea; }
+.adm-offres-onglets { display: grid; height: 45px; flex: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 8px; border-bottom: 1px solid #ececea; }
 .adm-offres-onglets > button { color: #55554f; transition: color 150ms, box-shadow 200ms var(--adm-sortie); }
 .adm-offres-onglets > button:hover { color: #0a0a0a; }
 .adm-offres-onglets > button[aria-selected='true'] { color: var(--adm-bleu); font-weight: 500; box-shadow: inset 0 -2px 0 var(--adm-bleu); }
@@ -840,6 +840,8 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
   .adm-offres-periodes > button { height: 30px; padding: 0 12px; border-radius: 7px; }
   .adm-offres-badge { height: 20px; padding: 0 7px; }
   .adm-offres-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 4px 24px 0; }
+  /* Sans Gratuit (inscriptions depuis le 17 décembre 2026) : trois offres, trois colonnes. */
+  .adm-offres-grille[data-sans-gratuit] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .adm-offres-grille + .adm-offres-note { padding: 16px 24px 20px; }
   .adm-offre { padding: 20px; border-radius: 12px; }
   .adm-offre-nom { font-size: calc(15 * var(--adm-k)); }

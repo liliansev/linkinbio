@@ -29,13 +29,13 @@ const ETAPES: Record<Langue, Pas[]> = {
     { titre: 'Ta page, à ton nom', texte: 'Ta photo, ton nom, une phrase sur ce que tu fais.' },
     { titre: 'Tes liens les plus utiles', texte: 'Colle une adresse, Hopla trouve le titre du site tout seul.' },
     { titre: 'Où te suivre ?', texte: 'Ton pseudo suffit, l’adresse se complète.' },
-    { titre: 'Choisis ton thème', texte: 'Dix au choix pour commencer, les vingt-quatre ensuite, tous gratuits.' },
+    { titre: 'Choisis ton thème', texte: 'Dix au choix pour commencer, les vingt-quatre ensuite, tous compris.' },
   ],
   en: [
     { titre: 'Your page, your name', texte: 'Your photo, your name, one line about what you do.' },
     { titre: 'Your most useful links', texte: 'Paste a link, Hopla finds the site’s title on its own.' },
     { titre: 'Where can people follow you?', texte: 'Your handle is enough, the link fills itself in.' },
-    { titre: 'Pick your theme', texte: 'Ten to start with, all twenty-four after that, all free.' },
+    { titre: 'Pick your theme', texte: 'Ten to start with, all twenty-four after that, all included.' },
   ],
 };
 const GESTES: Record<Langue, Pas[]> = {

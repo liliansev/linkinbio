@@ -30,7 +30,9 @@ and are used against the instance domain: `LIENS_ORIGINE/api/v2` and
 `LIENS_ORIGINE/mcp` (or `LIENS_ORIGINE_ADMIN` if set).
 
 With `CREEM_API_KEY` and `CREEM_WEBHOOK_SECRET`, the instance enforces the
-hopla.page plans, the 14-day trial and their limits.
+hopla.page plans and their limits: a new account picks a paid plan at
+sign-up, with its card, and gets the trial set on the Creem products
+(7 days when created by « Créer les offres dans Creem »).
 
 ## Environment variables
 

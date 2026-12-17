@@ -24,11 +24,13 @@ export function droits(c: Compte, env: Env = process.env, maintenant = Date.now(
 
 /**
  * Cette page répond-elle au public ? Un compte suspendu, non. Une page en plus, seulement tant que son compte est
- * actif et que son offre comprend plusieurs pages : sans elle, la page attend, rien n'est effacé.
+ * actif et que son offre comprend plusieurs pages : sans elle, la page attend, rien n'est effacé. Depuis le 17 décembre
+ * 2026, un compte neuf sans abonnement ni offre offerte (`carte` de l'abonnement) attend aussi.
  */
 export function pageEnLigne(c: Compte | undefined, env: Env = process.env, maintenant = Date.now()): c is Compte {
   if (!c || c.statut !== 'actif') return false;
-  if (!c.proprietaire) return true;
+  // Un compte d'après la carte à l'inscription qui n'a pas encore choisi d'offre : sa page n'est pas en ligne.
+  if (!c.proprietaire) return !abonnement(c, maintenant).carte;
   const t = titulaire(c);
   return t.statut === 'actif' && droits(t, env, maintenant).pages;
 }
