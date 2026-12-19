@@ -376,7 +376,7 @@ export const joursStats = (plan: Plan, permis: boolean) => (permis ? Math.max(OF
  * Une offre et une période dans Creem, pour l'onglet Comptes : son prix du jour et le produit qui le vend, s'il existe.
  * Sans produit à ce prix, `prixCreem` dit celui du produit de l'offre tel que Creem le facture (un prix changé là-bas).
  */
-export interface EtatOffre { plan: PlanPayant; periode: Periode; prix: number; enVente: boolean; produit: string | null; prixCreem: number | null; devise?: Devise }
+export interface EtatOffre { plan: PlanPayant; periode: Periode; prix: number; enVente: boolean; produit: string | null; prixCreem: number | null; devise?: Devise; essai?: number | null }
 
 /** Les statuts d'abonnement Creem qui donnent accès à l'offre payée. Un impayé la garde le temps des relances. */
 export const STATUTS_PRO = ['active', 'trialing', 'scheduled_cancel', 'past_due'] as const;
