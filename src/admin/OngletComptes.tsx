@@ -4,7 +4,7 @@ import type { ApiComptes, CompteResume, Reservation, SignalementResume } from '.
 import { nomMotif } from '../lib/legal.ts';
 import { NOM_PUBLIC, cheminPage, sansSchema, urlPage } from '../lib/types.ts';
 import type { Abonnement, DureeOfferte, EtatOffre, PlanPayant } from '../lib/abonnement.ts';
-import { DUREES_OFFERTES, OFFRES, effetOffert, estResilie, finOfferte, montant, offerteAuDessus, offresAOffrir, rang } from '../lib/abonnement.ts';
+import { DUREES_OFFERTES, ESSAI_CARTE_JOURS, OFFRES, effetOffert, estResilie, finOfferte, montant, offerteAuDessus, offresAOffrir, rang } from '../lib/abonnement.ts';
 import type { StatutCompte } from '../lib/comptes.ts';
 import { NOMS_STATUTS, quand, statutCompte, trouve } from '../lib/comptes.ts';
 import { Icone } from '../components/Icone.tsx';
@@ -754,8 +754,11 @@ function Signalements({ liste, vide, recherche, decider, api, agir }: {
  * y est repris ; s'il diffère de celui de `OFFRES`, la ligne dit le prix de
  * Creem. « Créer les offres dans Creem » fabrique ceux qui manquent, au prix
  * de `OFFRES` ; un prix changé dans le code donne un nouveau produit, et
- * l'ancien reste en place pour les abonnés qui l'ont. L'encart ne se montre
- * que s'il reste un produit à créer (ou juste après la création, pour le dire).
+ * l'ancien reste en place pour les abonnés qui l'ont. Le même bouton pose les
+ * `ESSAI_CARTE_JOURS` jours offerts sur les produits en vente qui ne les ont
+ * pas (19 décembre 2026 : sans produit à créer, l'encart restait caché et
+ * Lilian ne trouvait pas le bouton). L'encart ne se montre que s'il reste un
+ * produit à créer ou un essai à poser (ou juste après, pour le dire).
  */
 function OffresCreem({ api }: { api: ApiComptes }) {
   const [offres, setOffres] = useState<EtatOffre[] | null>(null);
@@ -764,6 +767,8 @@ function OffresCreem({ api }: { api: ApiComptes }) {
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
   useEffect(() => { api.offres().then(setOffres).catch(() => setOffres([])); }, [api]);
   const manquent = offres?.filter(o => o.enVente && !o.produit) ?? [];
+  const sansEssai = offres?.filter(o => o.produit && o.essai !== ESSAI_CARTE_JOURS) ?? [];
+  const aFaire = manquent.length > 0 || sansEssai.length > 0;
 
   async function creer() {
     setEnvoi(true);
@@ -771,22 +776,24 @@ function OffresCreem({ api }: { api: ApiComptes }) {
     try {
       const o = await api.creerOffres();
       setOffres(o);
-      setMessage({ ok: true, texte: 'Les offres sont en vente dans Creem.' });
+      setMessage({ ok: true, texte: `Les offres sont en vente dans Creem, avec ${ESSAI_CARTE_JOURS} jours offerts.` });
     } catch (error) { setMessage({ ok: false, texte: (error as Error).message || 'Creem ne répond pas. Réessaie dans un instant.' }); }
     setEnvoi(false);
   }
 
-  if (!offres || (!manquent.length && !message)) return null;
+  if (!offres || (!aFaire && !message)) return null;
   return (
     // Une ligne repliée (critique du 10 novembre 2026) : le tableau des comptes reste le sujet de l'écran, le détail s'ouvre au besoin.
     <section aria-labelledby="offres-creem" className="adm-encart flex flex-col gap-2 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-3">
         <Icone nom="nav-offre" taille={17} className="shrink-0 text-[#6b6b65]" />
         <h2 id="offres-creem" className="min-w-0 flex-1 text-[14px] font-medium">
-          Offres Creem {manquent.length > 0 && <span className="font-normal text-white/60">· {manquent.length} à créer</span>}
+          Offres Creem
+          {manquent.length > 0 && <span className="font-normal text-white/60"> · {manquent.length} à créer</span>}
+          {sansEssai.length > 0 && <span className="font-normal text-white/60"> · {sansEssai.length} sans les {ESSAI_CARTE_JOURS} jours offerts</span>}
         </h2>
         <button type="button" onClick={() => setDetail(d => !d)} aria-expanded={detail} className={classeBouton.discret}>{detail ? 'Replier' : 'Détail'}</button>
-        {manquent.length > 0 && <button type="button" disabled={envoi} onClick={creer} className={classeBouton.principal}>{envoi ? 'Création…' : 'Créer dans Creem'}</button>}
+        {aFaire && <button type="button" disabled={envoi} onClick={creer} className={classeBouton.principal}>{envoi ? 'Envoi à Creem…' : manquent.length ? 'Créer dans Creem' : `Offrir ${ESSAI_CARTE_JOURS} jours dans Creem`}</button>}
       </div>
       {detail && (
         <ul className="flex flex-col divide-y divide-white/[0.06]">
@@ -794,7 +801,7 @@ function OffresCreem({ api }: { api: ApiComptes }) {
             <li key={`${o.plan}-${o.periode}-${o.devise ?? 'EUR'}`} className="flex min-h-11 items-center gap-3 py-2 bureau:min-h-9">
               <span className="min-w-0 flex-1 text-[14px]">{OFFRES[o.plan].nom} {o.periode === 'an' ? 'annuel' : 'mensuel'}{o.devise === 'USD' ? ' en dollars' : ''}</span>
               <span className="text-[13.5px] tabular-nums text-white/60">{montant(o.prix, 'fr', o.devise)}</span>
-              <span className={`w-32 text-right text-[13px] ${o.produit ? 'text-white' : 'text-white/60'}`}>{o.produit ? 'En vente' : o.prixCreem !== null ? `${montant(o.prixCreem, 'fr', o.devise)} dans Creem` : o.enVente ? 'À créer' : 'Plus tard'}</span>
+              <span className={`w-44 text-right text-[13px] ${o.produit ? 'text-white' : 'text-white/60'}`}>{o.produit ? (o.essai === ESSAI_CARTE_JOURS ? `En vente, ${ESSAI_CARTE_JOURS} j offerts` : 'En vente, sans essai') : o.prixCreem !== null ? `${montant(o.prixCreem, 'fr', o.devise)} dans Creem` : o.enVente ? 'À créer' : 'Plus tard'}</span>
             </li>
           ))}
         </ul>

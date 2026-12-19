@@ -171,7 +171,8 @@ export function etatOffres(env: Env): EtatOffre[] {
   return DEVISES.flatMap(devise => PLANS_PAYANTS.flatMap(plan => PERIODES.map(periode => {
     const produit = c ? produitEnVente(c, plan, periode, catalogue, devise) : null;
     const actuel = catalogue.find(x => x.actuel && x.plan === plan && x.periode === periode && deviseProduit(x) === devise);
-    return { plan, periode, devise, prix: OFFRES[plan].prix[periode], enVente: OFFRES[plan].enVente, produit, prixCreem: !produit && actuel ? actuel.prix / 100 : null };
+    const essai = produit ? catalogue.find(x => x.id === produit)?.essai ?? null : null;
+    return { plan, periode, devise, prix: OFFRES[plan].prix[periode], enVente: OFFRES[plan].enVente, produit, prixCreem: !produit && actuel ? actuel.prix / 100 : null, essai };
   })));
 }
 
