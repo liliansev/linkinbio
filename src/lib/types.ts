@@ -271,7 +271,10 @@ export const urlPage = (c: ComptePage) => (c.domaine ? `https://${c.domaine}` : 
 export const DOMAINES_COURTS = ['hpla.eu', 'hpla.art', 'hpla.pro', 'hpla.store'] as const;
 export type DomaineCourt = (typeof DOMAINES_COURTS)[number];
 /** L'adresse que la personne partage : son propre nom de domaine d'abord, puis son nom court s'il en a choisi un, sinon celle de la page. */
-export const adressePartage = (c: ComptePage, domaine: DomaineCourt | '' = '') => (domaine && !c.domaine ? `https://${domaine}${cheminPage(c)}` : urlPage(c));
+export const adressePartage = (c: ComptePage, domaine: DomaineCourt | '' = '', source: Audience | '' = '') => {
+  const base = domaine && !c.domaine ? `https://${domaine}${cheminPage(c)}` : urlPage(c);
+  return source ? `${base}?s=${source}` : base;
+};
 /** `https://hopla.page/camille` devient `hopla.page/camille`. */
 export const sansSchema = (url: string) => url.replace(/^https?:\/\//, '');
 /** `hopla.page` et `app.hopla.page`, ou les noms de l'instance : pour les dire dans un texte. */

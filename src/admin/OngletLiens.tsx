@@ -94,7 +94,7 @@ function useChoix(principal: boolean, { onChoisir, onColler, onReseau }: GestesA
     const r = lignes.find(reserve);
     if (r?.entree.fonction) setNote({ texte: tr(`${r.entree.nom} vient avec Hopla ${offreDe(r.entree.fonction)} : choisis la ligne pour voir les offres.`, `${r.entree.nom} comes with Hopla ${offreDe(r.entree.fonction)}: pick the line to see the plans.`) });
   }
-  const nomDe = (l: LigneAjout) => [l.entree.nom, l.detail, reserve(l) && l.entree.fonction && tr(`avec Hopla ${offreDe(l.entree.fonction)} : voir les offres`, `with Hopla ${offreDe(l.entree.fonction)}: see the plans`)]
+  const nomDe = (l: LigneAjout) => [l.entree.nom, l.detail || l.entree.aide, reserve(l) && l.entree.fonction && tr(`avec Hopla ${offreDe(l.entree.fonction)} : voir les offres`, `with Hopla ${offreDe(l.entree.fonction)}: see the plans`)]
     .filter(Boolean).join(', ');
   // Ce que le choix devient, dit aux lecteurs d'écran quand on cesse de taper (une faute, elle, se dit tout de suite).
   const devient = (l: LigneAjout) => (/^mailto:/i.test(l.url ?? '') ? tr('un lien e-mail', 'an email link') : l.entree.type === 'lien' ? tr('un lien', 'a link') : devenu(l.entree.type as TypeAdresse, langue));
@@ -190,7 +190,10 @@ function Options({ id, choix, prendre }: { id: string; choix: Choix; prendre: (l
         // Un clic ne prend pas le focus au champ : il prend la ligne, et le champ reste où il était.
         <div key={l.entree.nom} {...attributsOption(id, choix, prendre, l, i)} className="adm-menu-item text-white">
           <PictoLigne l={l} taille={17} className="flex shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{l.entree.nom}</span>
+          <span className="min-w-0 flex-1 py-1">
+            <span className="block truncate">{l.entree.nom}</span>
+            {!l.detail && l.entree.aide && <span className="block text-[12px] leading-snug font-normal text-white/65">{l.entree.aide}</span>}
+          </span>
           {l.detail && <span className="adm-menu-hote">{l.detail}</span>}
           {choix.reserve(l) && l.entree.fonction && <Etiquette fonction={l.entree.fonction} />}
         </div>
@@ -257,7 +260,10 @@ function ChoixTelephone({ depart, principal, gestes, fermer }: { depart: string;
           className="adm-ligne-ajout group flex w-full items-center gap-3 rounded-xl px-2 py-1 text-left transition duration-150 hover:bg-white/[0.05] active:scale-[0.985] active:bg-white/[0.07] data-[actif]:bg-white/[0.05]">
           {/* Pas de pastille ni d'effet : le picto plein, d'une couleur, ou le logo du site, se suffit. */}
           <PictoLigne l={l} taille={22} className="grid h-10 w-9 shrink-0 place-items-center" />
-          <span className="adm-ligne-ajout-nom min-w-0 flex-1 truncate font-medium text-white">{l.entree.nom}</span>
+          <span className="min-w-0 flex-1 py-1">
+            <span className="block truncate adm-ligne-ajout-nom font-medium text-white">{l.entree.nom}</span>
+            {!l.detail && l.entree.aide && <span className="block text-[12px] leading-snug font-normal text-white/65">{l.entree.aide}</span>}
+          </span>
           {l.detail && <span className="min-w-0 max-w-[45%] truncate text-[13px] text-white/55">{l.detail}</span>}
           {/* Une ligne réservée garde son chevron : elle mène quelque part, aux offres. */}
           {reserve && l.entree.fonction && <Etiquette fonction={l.entree.fonction} />}
@@ -385,7 +391,7 @@ function DepartBureau({ id, choix, prendre }: { id: string; choix: Choix; prendr
             {f.lignes.map(([l, i]) => (
               <div key={l.entree.nom} {...attributsOption(id, choix, prendre, l, i)} className="adm-menu-item text-white">
                 <PictoLigne l={l} taille={17} className="flex shrink-0" />
-                <span className="min-w-0 flex-1 truncate">{l.entree.nom}</span>
+                <span className="min-w-0 flex-1 truncate" title={l.entree.aide}>{l.entree.nom}</span>
                 {choix.reserve(l) && l.entree.fonction && <Etiquette fonction={l.entree.fonction} />}
               </div>
             ))}

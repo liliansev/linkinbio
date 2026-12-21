@@ -155,7 +155,7 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
   onSupprimer: (bloc: Bloc) => void;
   onDupliquer: (bloc: Bloc) => void;
   /** Monter ou descendre le bloc d'un cran, sans glisser : la place est donnée par la page. */
-  onDeplacer?: (bloc: Bloc, sens: -1 | 1) => void;
+  onDeplacer?: (bloc: Bloc, rang: number) => void;
   place?: { rang: number; total: number };
   envoyerImage: (dataUrl: string) => Promise<string>;
   envoyerFichier: (fichier: Blob) => Promise<string>;
@@ -939,9 +939,19 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
   const visibilite = <ReglageVisibilite key={`visibilite-${b.id}`} b={b} maj={maj} erreur={erreurDe('dates')} reseaux={reseauxDePartage(reglages.vuesReseaux)} />;
   const acces = b.type === 'lien' && <RegleAcces key={`acces-${b.id}`} b={b} maj={maj} prises={prises} />;
   const dejaVisible = resumeVisibilite(b, !!droits.heure, !!droits.pays, langue);
+  const position = onDeplacer && place && place.rang >= 0 && place.total > 1 && (
+    <label className="relative inline-flex shrink-0 items-center">
+      <span className="sr-only">{tr('Position du bloc', 'Block position')}</span>
+      <select className="min-h-11 cursor-pointer appearance-none rounded-lg border border-white/15 bg-nuit pl-2.5 pr-7 text-[16px] tabular-nums bureau:min-h-8 bureau:text-[13px]"
+        value={place.rang} onChange={e => onDeplacer(enregistre.current ?? b, Number(e.target.value))}>
+        {Array.from({ length: place.total }, (_, i) => <option key={i} value={i}>{i + 1} {tr('sur', 'of')} {place.total}</option>)}
+      </select>
+      <Icone nom="ui-chevron" taille={14} className="pointer-events-none absolute right-2" />
+    </label>
+  );
   // Un cran plus haut ou plus bas, au téléphone comme au bureau (où la poignée de la rangée le fait aussi).
   const fleche = (sens: -1 | 1) => place && onDeplacer && (
-    <button type="button" disabled={sens < 0 ? place.rang === 0 : place.rang === place.total - 1} onClick={() => onDeplacer(enregistre.current ?? b, sens)} aria-label={sens < 0 ? tr('Monter d’un cran', 'Move up one') : tr('Descendre d’un cran', 'Move down one')}
+    <button type="button" disabled={sens < 0 ? place.rang === 0 : place.rang === place.total - 1} onClick={() => onDeplacer(enregistre.current ?? b, place.rang + sens)} aria-label={sens < 0 ? tr('Monter d’un cran', 'Move up one') : tr('Descendre d’un cran', 'Move down one')}
       className="grid h-11 w-10 place-items-center text-white/75 hover:text-white disabled:text-white/25">
       <Icone nom={sens < 0 ? 'ui-monter' : 'ui-descendre'} taille={18} />
     </button>
@@ -1312,11 +1322,12 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
                     <Icone nom="ui-retour" taille={15} className="shrink-0" />{tr('Annuler mes changements', 'Undo my changes')}
                   </button>
                 )}
+                {position}
                 <Menu label={tr('Plus de gestes', 'More actions')} titre={tr('Plus de gestes', 'More actions')} className={classeBouton.icone}
                   entete={place && place.total > 1 ? <p className="px-3 pt-2 pb-1 text-[12px] tabular-nums text-white/55">{tr(`Place ${place.rang + 1} sur ${place.total}`, `Position ${place.rang + 1} of ${place.total}`)}</p> : undefined} elements={[
                   { nom: tr('Dupliquer', 'Duplicate'), icone: 'ui-copier', action: dupliquer },
-                  ...(place && onDeplacer && place.total > 1 && place.rang > 0 ? [{ nom: tr('Monter d’un cran', 'Move up one'), icone: 'ui-monter', action: () => onDeplacer(enregistre.current ?? b, -1) }] : []),
-                  ...(place && onDeplacer && place.total > 1 && place.rang < place.total - 1 ? [{ nom: tr('Descendre d’un cran', 'Move down one'), icone: 'ui-descendre', action: () => onDeplacer(enregistre.current ?? b, 1) }] : []),
+                  ...(place && onDeplacer && place.total > 1 && place.rang > 0 ? [{ nom: tr('Monter d’un cran', 'Move up one'), icone: 'ui-monter', action: () => onDeplacer(enregistre.current ?? b, place.rang - 1) }] : []),
+                  ...(place && onDeplacer && place.total > 1 && place.rang < place.total - 1 ? [{ nom: tr('Descendre d’un cran', 'Move down one'), icone: 'ui-descendre', action: () => onDeplacer(enregistre.current ?? b, place.rang + 1) }] : []),
                   { nom: tr('Retirer de ma page', 'Remove from my page'), icone: 'ui-corbeille', danger: true, action: retirer },
                 ]}>
                   <Icone nom="ui-points" taille={18} />
@@ -1406,7 +1417,7 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
             {onDeplacer && place && place.total > 1 && (
               <div className="flex min-h-12 items-center gap-2 pl-4 pr-1.5">
                 <span className="flex-1 text-[14.5px] font-medium text-white/85">{tr('Place sur ma page', 'Position on my page')}</span>
-                <span className="text-[13px] tabular-nums text-white/55">{place.rang + 1}{' '}{tr('sur', 'of')}{' '}{place.total}</span>
+                {position}
                 {fleche(-1)}{fleche(1)}
               </div>
             )}

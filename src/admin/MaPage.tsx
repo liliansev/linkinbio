@@ -22,7 +22,7 @@ import { ICONES } from '../lib/icones.ts';
 import { PageLiens } from '../components/PageLiens.tsx';
 import type { Edition } from '../components/PageLiens.tsx';
 import { Icone, NOMS_RESEAUX } from '../components/Icone.tsx';
-import { themeDe, variablesTheme } from '../lib/themes.ts';
+import { useVisite } from './ApercuVisiteur.tsx';
 import { HautLiens } from './BienDemarrer.tsx';
 import type { Demarrage } from './BienDemarrer.tsx';
 import { ChampAjout, FeuilleAjout } from './OngletLiens.tsx';
@@ -93,7 +93,7 @@ function brouillonNeuf(b: Bloc, langue: Langue): Bloc {
   return { ...nouveauBloc('lien', b.id, langue), titre: b.titre.trim() || type.nom, url: '#', icone: type.picto };
 }
 
-export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, choisi, editeur, neuf, onReglages, onOrdonner, onOuvrir, onAjouter, onPoser, liberer, fermerEdition, gestes, envoyerImage, annoncer, demarrage, demarrageOuvert, fermerDemarrage, demandeDesign, designOuvert, demandeAjout, ajoutOuvert, appel, bandeaux, teteApercu }: {
+export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, choisi, editeur, neuf, onReglages, onOrdonner, onOuvrir, onAjouter, onPoser, liberer, fermerEdition, gestes, envoyerImage, annoncer, demarrage, demarrageOuvert, fermerDemarrage, demandeDesign, designOuvert, demandeAjout, ajoutOuvert, appel, bandeaux, demandeBloc, blocDemandeTraite, teteApercu }: {
   compte: PagePublique['compte'];
   reglages: Reglages;
   /** Les blocs tels qu'on les voit : celui qu'on règle se redessine à chaque frappe. */
@@ -144,7 +144,9 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
   /** Au bureau, au-dessus des onglets Contenu et Design : la redirection en cours, le design à l'essai. Au téléphone, sous l'en-tête. */
   bandeaux?: ReactNode;
   /** Au bureau, en tête de la zone de l'aperçu : l'adresse de la page, Copier et « Voir ma page ». */
-  teteApercu?: ReactNode;
+  demandeBloc: string | null;
+  blocDemandeTraite: () => void;
+  teteApercu: (adresse: string) => ReactNode;
 }) {
   const langue = useLangue();
   const tr = choix(langue);
@@ -356,6 +358,14 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
     if (li) montrerRangee(li);
   };
 
+  // Le sommaire et la palette passent par les mêmes contrôles que le clic dans l'aperçu.
+  useEffect(() => {
+    if (!demandeBloc) return;
+    const bloc = visibles.find(b => b.id === demandeBloc);
+    if (bloc) ouvrirDepuisApercu(bloc);
+    blocDemandeTraite();
+  }, [demandeBloc]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Au clavier : « A » ouvre Ajouter ; une adresse collée sur la page (hors d'un champ) devient un lien neuf.
   const raccourcis = useRef({ ouvrirAjout, ajouterAdresse });
   raccourcis.current = { ouvrirAjout, ajouterAdresse };
@@ -491,7 +501,7 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
 
         {/* La troisième zone, d'un bord à l'autre de l'écran à droite (24 octobre 2026, d'après Linktree et Later) : l'adresse en tête,
             puis la page, qui suit chaque frappe ; un clic sur un bloc ouvre sa rangée. */}
-        <ZoneApercu tete={teteApercu} page={{ reglages: montree, blocs: avecNeuf, compte }} visiteurs={visiteurs} choisi={choisi ?? neuf?.bloc.id ?? null}
+        <ZoneApercu retour={demandeBloc} tete={teteApercu} page={{ reglages: montree, blocs: avecNeuf, compte }} visiteurs={visiteurs} choisi={choisi ?? neuf?.bloc.id ?? null}
           liste={(liste, rendu) => <BlocsApercu blocs={liste} rendu={rendu} choisi={choisi ?? neuf?.bloc.id ?? null} ouvrir={ouvrirDepuisApercu} />} />
 
         <input ref={fichier} type="file" accept="image/*" className="adm-fichier" tabIndex={-1} aria-hidden="true" onChange={e => photo(e.target.files?.[0])} />
@@ -533,10 +543,14 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
         {/* La feuille de « Bien démarrer », que l'anneau de l'en-tête ouvre. */}
         <HautLiens compte={compte} reglages={reglages} demarrage={demarrage} aller={aller} annoncer={annoncer} feuille={demarrageOuvert} fermerFeuille={fermerDemarrage} />
 
+        {astuce && (
+          <p className="mb-3 flex items-center justify-center gap-1.5 text-center text-[12px] text-white/65">
+            <Icone nom={visibles.length < 2 ? 'ui-crayon' : 'ui-poignee'} taille={15} className="shrink-0" />
+            {visibles.length < 2 ? tr('Touche pour modifier.', 'Tap to edit.') : tr('Touche pour modifier, maintiens pour déplacer.', 'Tap to edit, hold to move.')}
+          </p>
+        )}
         <div ref={toile} className="adm-apercu adm-toile relative scroll-mt-24 overflow-hidden rounded-[24px]">
           <PageLiens page={{ reglages: montree, blocs: avecNeuf, compte }} edition={edition} />
-          {/* Le geste s'écrit sur la page même, dans sa couleur, en haut à gauche : pas une ligne de plus au-dessus d'elle. */}
-          {astuce && <p className="pointer-events-none absolute top-4 left-4 right-16 text-[13px] font-medium leading-snug" style={{ color: variablesTheme(themeDe(montree))['--doux'] }}>{visibles.length < 2 ? tr('Touche pour modifier.', 'Tap to edit.') : tr('Touche pour modifier, maintiens pour\u00a0déplacer.', 'Tap to edit, hold to\u00a0move.')}</p>}
         </div>
         {appel && <div className="adm-appel-sous">{appel}</div>}
       </div>
@@ -837,10 +851,12 @@ function Rangee({ bloc, droits, clics, neuf, ouvert, editeur, ouvrir, fermer, ge
  * onglets). Sur un ordinateur, la page s'ouvre par-dessus l'espace de travail, à sa vraie taille dès que l'écran la
  * tient (24 octobre 2026, critique série 2 : réduite à côté de l'édition, elle était illisible sur un portable).
  */
-export function ZoneApercu({ tete, page, visiteurs, choisi = null, liste }: { tete: ReactNode; page: PagePublique; visiteurs: PagePublique; choisi?: string | null; liste: Edition['liste'] }) {
+export function ZoneApercu({ tete, page, visiteurs, choisi = null, liste, retour }: { retour?: string | null; tete: (adresse: string) => ReactNode; page: PagePublique; visiteurs: PagePublique; choisi?: string | null; liste: Edition['liste'] }) {
   const langue = useLangue();
   const tr = choix(langue);
+  const { visite, outils, adresse, tous, source } = useVisite(visiteurs, page.blocs.length);
   const [largeur, setLargeur] = useState<'telephone' | 'ordinateur'>('telephone');
+  useEffect(() => { if (retour) setLargeur('telephone'); }, [retour]);
   const ecran = useRef<HTMLDivElement>(null);
   // La page sur un ordinateur s'ouvre par-dessus le travail : la bascule y prend la main, Échap revient au téléphone,
   // et la main revient à la bascule de la carte.
@@ -871,18 +887,20 @@ export function ZoneApercu({ tete, page, visiteurs, choisi = null, liste }: { te
   return (
     <>
       <aside className="adm-apercu-cote" aria-label={tr('Aperçu de ta page', 'Preview of your page')}>
-        <div className="adm-apercu-tete">{tete}</div>
+        <div className="adm-apercu-tete">{tete(adresse)}</div>
         <div className="adm-apercu-colle">
           {vues}
+          {outils(true)}
           <Telephone ecran={ecran} choisi={choisi}>
-            <PageLiens page={page} liste={liste} />
+            <PageLiens key={tous ? 'edition' : source} page={tous ? page : visite} liste={liste} adresseApercu={tous ? undefined : adresse} />
           </Telephone>
         </div>
       </aside>
       {largeur === 'ordinateur' && (
         <div ref={calque} className="adm-ordi-calque" role="region" aria-label={tr('Ta page sur un ordinateur', 'Your page on a computer')}>
           {vues}
-          <ApercuBureau page={visiteurs} />
+          {outils(false)}
+          <ApercuBureau page={visite} adresse={adresse} />
         </div>
       )}
     </>
@@ -890,7 +908,7 @@ export function ZoneApercu({ tete, page, visiteurs, choisi = null, liste }: { te
 }
 
 /** La même zone sur Intégrations et Réglages : la page telle que les visiteurs la verront ; un clic sur un bloc l'ouvre dans Ma page. */
-export function ApercuOnglet({ compte, reglages, blocs, visiteurs, tete, ouvrir }: { compte: PagePublique['compte']; reglages: Reglages; blocs: Bloc[]; visiteurs: PagePublique; tete: ReactNode; ouvrir: (b: Bloc) => void }) {
+export function ApercuOnglet({ compte, reglages, blocs, visiteurs, tete, ouvrir }: { compte: PagePublique['compte']; reglages: Reglages; blocs: Bloc[]; visiteurs: PagePublique; tete: (adresse: string) => ReactNode; ouvrir: (b: Bloc) => void }) {
   const droits = useDroits();
   const essai = !!useVoirOffres();
   const vus = essai ? avecEssai(droits) : droits;
@@ -928,7 +946,7 @@ function Telephone({ ecran, choisi, children }: { ecran: RefObject<HTMLDivElemen
       // La place sous le haut du téléphone, jusqu'au bas de sa zone, fixée à l'écran.
       const dispo = window.innerHeight - el.getBoundingClientRect().top - (parseFloat(getComputedStyle(carte).paddingBottom) || 0);
       // Le téléphone s'arrête à 760 px de haut (critique du 27 octobre 2026) : au grand écran, l'édition reste la plus grande.
-      setEchelle(Math.min(el.clientWidth / TEL_L, Math.min(dispo, TEL_MAX) / TEL_H));
+      setEchelle(Math.max(0, Math.min(el.clientWidth / TEL_L, Math.min(dispo, TEL_MAX) / TEL_H)));
     };
     mesurer();
     const obs = new ResizeObserver(mesurer);
@@ -1001,7 +1019,7 @@ function BlocApercu({ bloc, i, choisi, prive, tuile, ouvrir, children }: { bloc:
  * réduite pour tenir dans la colonne. Elle ne se modifie pas : la liste, à
  * gauche, la règle.
  */
-function ApercuBureau({ page }: { page: PagePublique }) {
+function ApercuBureau({ page, adresse }: { page: PagePublique; adresse: string }) {
   const lieu = useRef<HTMLDivElement>(null);
   const interieur = useRef<HTMLDivElement>(null);
   const [taille, setTaille] = useState({ l: 0, h: 0 });
@@ -1020,7 +1038,7 @@ function ApercuBureau({ page }: { page: PagePublique }) {
     <div ref={lieu} className="adm-ordi-lieu">
       <div className="adm-ordi adm-apercu adm-toile" style={{ width: LARGEUR * echelle, height: taille.h * echelle, visibility: echelle ? undefined : 'hidden' }}>
         <div ref={interieur} className="adm-ordi-page" style={{ width: LARGEUR, transform: `scale(${echelle})` }}>
-          <PageLiens page={page} apercu />
+          <PageLiens page={page} apercu adresseApercu={adresse} />
         </div>
       </div>
     </div>

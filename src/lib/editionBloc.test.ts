@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GARDE_BLOC_COMMENCE, memeBloc, relireBlocCommence, verifierBloc } from './editionBloc.ts';
+import { GARDE_BLOC_COMMENCE, placerBloc, memeBloc, relireBlocCommence, verifierBloc } from './editionBloc.ts';
 import { nouveauBloc } from './types.ts';
 import type { Bloc } from './types.ts';
 
@@ -79,4 +79,15 @@ test('un bloc commencé abîmé ne se relit pas, un champ manquant ou faux repre
   const r = relireBlocCommence(JSON.stringify({ bloc: { id: 'n1', type: 'lien', titre: 'Mon site', montants: 'faux', creneau: 3 }, quand: maintenant }), [], maintenant);
   assert.deepEqual(r?.bloc, { ...nouveauBloc('lien', 'n1'), titre: 'Mon site' });
   assert.equal(r?.enBas, false);
+});
+
+test('la position est le rang final, sans perte de bloc ni modification de la liste de départ', () => {
+  const blocs = ['a', 'b', 'c', 'd'].map(id => nouveauBloc('lien', id));
+  const [a, b, c, d] = blocs;
+  assert.deepEqual(placerBloc(blocs, 'd', 0), [d, a, b, c]);
+  assert.deepEqual(placerBloc(blocs, 'a', 3), [b, c, d, a]);
+  assert.deepEqual(placerBloc(blocs, 'c', 1), [a, c, b, d]);
+  assert.deepEqual(blocs, [a, b, c, d]);
+  for (const rang of [-1, 0, 0.5, 4, NaN]) assert.equal(placerBloc(blocs, 'a', rang), blocs);
+  assert.equal(placerBloc(blocs, 'inconnu', 0), blocs);
 });

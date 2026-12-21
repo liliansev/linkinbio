@@ -67,9 +67,10 @@ export interface Edition {
   modifie?: (champ: 'nom' | 'bio', avant: string) => void;
 }
 
-export function PageLiens({ page, apercu = false, edition, liste, sansMention = false }: {
+export function PageLiens({ page, apercu = false, adresseApercu, edition, liste, sansMention = false }: {
   page: PagePublique;
   apercu?: boolean;
+  adresseApercu?: string;
   /** Les exemples de l'accueil (26 octobre 2026, demandé par Lilian) : aucune ne porte « Créer ma page avec Hopla », quelle que soit son offre. */
   sansMention?: boolean;
   edition?: Edition;
@@ -151,7 +152,7 @@ export function PageLiens({ page, apercu = false, edition, liste, sansMention = 
 
   async function partager() {
     // Le nom court que la personne a choisi, s'il en a un : c'est celui qu'elle partage elle-même.
-    const url = apercu || reglages.domaine ? adressePartage(compte, reglages.domaine) : location.href.split('?')[0];
+    const url = adresseApercu ?? (apercu || reglages.domaine ? adressePartage(compte, reglages.domaine) : location.href.split('?')[0]);
     try {
       if (navigator.share) { await navigator.share({ title: reglages.seo.titre || reglages.profil.nom, url }); return; }
       await navigator.clipboard.writeText(url);
@@ -227,8 +228,8 @@ export function PageLiens({ page, apercu = false, edition, liste, sansMention = 
                 <BlocPublic bloc={bloc} reglages={reglages} clic={() => clic(bloc)} cible={cible} apercu={apercu} maintenant={page.maintenant} pseudo={pseudo} t={t} tuile={tuiles.has(bloc.id)} />
               </div>
             ))}
-            {blocs.length === 0 && !apercu && <p className="lp-texte">{t.rien}</p>}
           </>}
+          {blocs.length === 0 && (!apercu || adresseApercu) && <p className="lp-texte">{t.rien}</p>}
         </main>
 
         {reglages.reseauxPosition === 'bas' && <div className="lp-pied" {...fige}>{reseaux}</div>}

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { basculerPour, composerAudience, enTetePour, provenance, reseauxDePartage } from './provenance.ts';
-import { nouveauBloc } from './types.ts';
+import { AUDIENCES, basculerPour, composerAudience, composerVisite, enTetePour, provenance, reseauxDePartage } from './provenance.ts';
+import type { Bloc } from './types.ts';
+import { nouveauBloc, adressePartage } from './types.ts';
 import { validerBloc } from './valider.ts';
 
 const IOS_TIKTOK = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_36.0 BytedanceWebview/d8a21c6';
@@ -64,4 +65,36 @@ test('deReseau élide devant une voyelle', async () => {
   assert.equal(deReseau('tiktok'), 'de TikTok');
   assert.equal(deReseau('youtube'), 'de YouTube');
   assert.equal(deReseau('qr'), 'd’un QR code');
+});
+
+test('chaque lien copié désigne la provenance choisie, même depuis une autre app', () => {
+  const compte = { pseudo: 'camille', principal: false };
+  assert.equal(adressePartage(compte), 'https://hopla.page/camille');
+  assert.equal(adressePartage(compte, 'hpla.eu', 'qr'), 'https://hpla.eu/camille?s=qr');
+  assert.equal(adressePartage({ ...compte, domaine: 'camille.fr' }, 'hpla.eu', 'qr'), 'https://camille.fr?s=qr');
+  for (const audience of AUDIENCES) {
+    const url = new URL(adressePartage(compte, '', audience));
+    assert.equal(url.pathname, '/camille');
+    assert.equal(provenance({ s: url.searchParams.get('s') ?? '', ua: IOS_TIKTOK }), audience);
+  }
+});
+
+test('la visite combine dates, créneaux et réseau sans modifier les blocs de l’éditeur', () => {
+  const lundi = Date.parse('2026-10-19T07:30:00Z');
+  const lien = (id: string, champs: Partial<Bloc> = {}): Bloc => ({ ...nouveauBloc('lien', id), titre: id, url: 'https://exemple.fr/', ...champs });
+  const avant: Bloc['audience'] = { sources: ['instagram'], effet: 'avant' };
+  const blocs = [
+    lien('normal'), lien('cache', { cache: ['instagram'] }),
+    lien('matin', { creneau: { jours: [1], de: '08:00', a: '12:00', fuseau: 'Europe/Paris', effet: 'avant' } }),
+    lien('vedette', { audience: avant }),
+    lien('reserve', { audience: { sources: ['instagram'], effet: 'seulement' } }),
+    lien('prive', { public: false, audience: avant }),
+    lien('demain', { debut: '2026-10-20T07:30:00Z', audience: avant }),
+  ];
+  const original = structuredClone(blocs);
+  const visite = composerVisite(blocs, lundi, 'instagram');
+  assert.deepEqual(visite.map(b => b.id), ['vedette', 'matin', 'normal', 'reserve']);
+  assert.ok(visite[0].vedette && visite[1].vedette);
+  assert.deepEqual(composerVisite(blocs, lundi).map(b => b.id), ['matin', 'normal', 'cache', 'vedette']);
+  assert.deepEqual(blocs, original);
 });

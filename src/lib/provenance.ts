@@ -1,3 +1,4 @@
+import { composerMoment } from './moments.ts';
 import type { Bloc } from './types.ts';
 
 /*
@@ -97,6 +98,14 @@ export function composerAudience(blocs: Bloc[], audience: Audience | ''): Bloc[]
     else reste.push(bloc);
   }
   return [...tete, ...reste];
+}
+
+/**
+ * Même ordre pour la page publique et ses aperçus, après application des droits.
+ * Les mises en avant du réseau passent devant celles du créneau horaire.
+ */
+export function composerVisite(blocs: Bloc[], maintenant: number, audience: Audience | '' = ''): Bloc[] {
+  return composerAudience(composerMoment(blocs, maintenant), audience);
 }
 
 /** Les réseaux proposés dans chaque lien quand le compte n'en a pas choisi à son arrivée. */

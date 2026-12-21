@@ -135,3 +135,13 @@ export function relireBlocCommence(texte: string | null, ids: readonly string[],
   if (memeBloc(repris as unknown as Bloc, neuf)) return null;
   return { bloc: repris as unknown as Bloc, enBas: enBas === true, choisi: choisi === true, quand };
 }
+
+/** Insère un bloc à son rang final, sans changer l'ordre relatif des autres. */
+export function placerBloc(blocs: Bloc[], id: string, rang: number): Bloc[] {
+  const i = blocs.findIndex(b => b.id === id);
+  if (i < 0 || !Number.isInteger(rang) || rang < 0 || rang >= blocs.length || i === rang) return blocs;
+  const liste = [...blocs];
+  liste.splice(i, 1);
+  liste.splice(rang, 0, blocs[i]);
+  return liste;
+}

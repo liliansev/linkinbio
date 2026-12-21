@@ -88,7 +88,7 @@ function Courbe({ serie, mesure }: { serie: Point[]; mesure: Mesure }) {
   // La marge de gauche suit le plus long chiffre de l'échelle ; le haut laisse sa place à « Voir en tableau ».
   const x0 = Math.max(etroit ? 36 : 48, 16 + 7 * chiffre(max, mesure, langue).length);
   const x1 = largeur - (etroit ? 14 : 24);
-  const yHaut = 48, yBas = h - 31.5;
+  const yHaut = 60, yBas = h - 31.5;
   const n = serie.length;
   const x = (i: number) => (n > 1 ? x0 + (i * (x1 - x0)) / (n - 1) : (x0 + x1) / 2);
   const y = (v: number) => yBas - (v / max) * (yBas - yHaut);
@@ -223,8 +223,11 @@ function CourbeAOnglets({ stats }: { stats: Stats }) {
           return (
             <button key={m} type="button" role="tab" id={`${id}-${m}`} data-mesure={m} aria-selected={mesure === m} aria-controls={`${id}-panneau`} tabIndex={mesure === m ? 0 : -1}
               onClick={() => { if (mesure !== m) { vibrer(4); setMesure(m); } }}>
-              <span className="adm-courbe-nom">{nomMesure(m, langue)}</span>
-              <span className="flex items-baseline gap-2">
+              <span className="adm-courbe-nom">
+                <Icone nom={{ vues: 'courbe', visiteurs: 'equipe', clics: 'bloc-lien', taux: 'cible' }[m]} taille={15} />
+                {nomMesure(m, langue)}
+              </span>
+              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 {/* Chiffres proportionnels : en Geist, le 1 tabulaire prend un pied qui, à cette taille, se lit comme une autre fonte. */}
                 <span className={total === null ? 'adm-courbe-vide' : 'adm-courbe-chiffre'}>{total === null ? tr('pas encore', 'not yet') : chiffre(total, m, langue)}</span>
                 {e.court && <span className="adm-courbe-ecart" data-sens={e.sens}><span aria-hidden="true">{e.court}</span><span className="sr-only">, {e.long}</span></span>}
@@ -241,6 +244,7 @@ function CourbeAOnglets({ stats }: { stats: Stats }) {
           </>
         ) : (
           <>
+            <h2 className="adm-courbe-titre">{nomMesure(mesure, langue)} {points[0]?.fin ? tr('par semaine', 'by week') : tr('par jour', 'by day')}</h2>
             <Courbe serie={points} mesure={mesure} />
             <button type="button" onClick={() => setTableau(true)} className="adm-voir-tableau absolute right-3 top-2.5 z-[1]">{tr('Voir en tableau', 'Show as a table')}</button>
           </>

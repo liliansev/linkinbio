@@ -6,7 +6,8 @@ import type { TypeAdresse } from '../lib/detection.ts';
 import { EN_FAIRE, typeDe } from '../lib/catalogue.ts';
 import { adresseSaisie } from '../lib/valider.ts';
 import type { BlocCommence } from '../lib/editionBloc.ts';
-import { cleBlocCommence, relireBlocCommence } from '../lib/editionBloc.ts';
+import { cleBlocCommence, placerBloc, relireBlocCommence } from '../lib/editionBloc.ts';
+import { useVisite } from './ApercuVisiteur.tsx';
 import { PageLiens } from '../components/PageLiens.tsx';
 import { SourceFlux } from '../components/BlocsPlus.tsx';
 import { ApercuOnglet, MaPage, nomBloc } from './MaPage.tsx';
@@ -176,6 +177,8 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
   // La barre latérale et la palette ouvrent droit une sous-page de Réglages ; Réglages dit en retour ce qui est ouvert.
   const [demandeReglage, setDemandeReglage] = useState<SousReglage | 'aucune' | null>(null);
   const [sousReglage, setSousReglage] = useState<SousReglage | null>(null);
+  const [demandeBloc, setDemandeBloc] = useState<string | null>(null);
+  const [planOuvert, setPlanOuvert] = useState(true);
   const [palette, setPalette] = useState(false);
   // L'endroit de l'en-tête du bureau où l'onglet ouvert pose son geste (voir `ActionEntete`).
   const [emplacement, setEmplacement] = useState<HTMLDivElement | null>(null);
@@ -296,7 +299,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
       if (e.key === 'Escape') return setApercu(false);
       if (e.key !== 'Tab' || !fenetreApercu.current) return;
       // Tab tourne dans la fenêtre : rien derrière l'aperçu ne prend le focus.
-      const f = [...fenetreApercu.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, textarea, [tabindex]:not([tabindex="-1"])')];
+      const f = [...fenetreApercu.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])')];
       if (!f.length) return;
       const [premier, dernier] = [f[0], f[f.length - 1]];
       const dedans = fenetreApercu.current.contains(document.activeElement);
@@ -679,16 +682,10 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
     setToast({ texte, annuler: () => { const remise = selonOrdre(avant); poserListe(remise); setToast({ texte: l('Remis à sa place', 'Put back in place'), genre: 'info' }); ecrire(() => api.ordonner(remise.map(b => b.id))); } });
   }
 
-  /** Un cran plus haut ou plus bas, depuis la feuille du bloc : l'ordre se règle aussi sans glisser. */
-  function deplacer(bloc: Bloc, sens: -1 | 1) {
-    const blocs = blocsRef.current;
-    const i = blocs.findIndex(b => b.id === bloc.id);
-    const j = i + sens;
-    if (i < 0 || j < 0 || j >= blocs.length) return;
-    const liste = [...blocs];
-    [liste[i], liste[j]] = [liste[j], liste[i]];
-    // Le déplacement s'enregistre tout de suite, à part des réglages de la feuille : le message le dit.
-    ordonner(liste, sens < 0 ? l('Bloc monté d’un cran', 'Block moved up one') : l('Bloc descendu d’un cran', 'Block moved down one'));
+  function deplacer(bloc: Bloc, rang: number) {
+    const avant = blocsRef.current;
+    const liste = placerBloc(avant, bloc.id, rang);
+    if (liste !== avant) ordonner(liste, l(`Bloc déplacé en position ${rang + 1}`, `Block moved to position ${rang + 1}`));
   }
 
   function supprimer(bloc: Bloc) {
@@ -745,10 +742,10 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
   // L'aperçu (plein écran au téléphone, sur ordinateur au bureau) est la page telle que les visiteurs la voient :
   // ce que l'offre ne comprend pas s'en efface, comme sur le serveur. Seul le design à l'essai s'y montre, le bandeau de Ma page le dit.
   const page = useMemo(() => {
-    const maintenant = Date.now();
     const permis = selonDroits(reglages, blocsAffiches.filter(b => compte.principal || !TYPES_PRINCIPAL.includes(b.type)), peutAcheter ? avecEssai(droits) : droits);
-    return { reglages: permis.reglages, blocs: composerMoment(permis.blocs, maintenant), compte, maintenant };
+    return { ...permis, compte };
   }, [reglages, blocsAffiches, compte, droits, peutAcheter]);
+  const mobile = useVisite(page);
   const chargerStats = useCallback((periode: PeriodeStats) => api.stats(periode), [api]);
   // La page éditée lit les flux par le back office : un bloc pas encore enregistré se lit déjà.
   const lireFlux = useCallback((b: Bloc) => api.flux(b.url, b.type === 'derniere-video'), [api]);
@@ -844,17 +841,21 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
     : <span aria-hidden="true" className={`mx-1 h-1.5 w-1.5 shrink-0 rounded-full bg-current ${sauvegarde === 'encours' ? 'animate-pulse opacity-50 motion-reduce:animate-none' : ''}`} />;
   const adresse = adressePartage(compte, reglages.domaine);
   const courte = sansSchema(adresse);
-  const coupe = courte.lastIndexOf('/') + 1;
+
   // La tête de la zone de droite, au bureau : l'adresse à copier et « Voir ma page ».
-  const teteApercu = (
-    <>
-      <div className="adm-adresse-entete h-9 min-w-0">
-        <span className="min-w-0 self-center truncate px-2.5 text-[13px] text-white/55" translate="no">{courte.slice(0, coupe)}<span className="font-medium text-white">{courte.slice(coupe)}</span></span>
-        <BoutonAdresse adresse={adresse} />
-      </div>
-      <a href={demo ? '#page' : adresse} target={demo ? undefined : '_blank'} rel={demo ? undefined : 'noopener'} className={classeBouton.secondaire}><Icone nom="ui-ouvrir" taille={15} className="shrink-0" />{l('Voir ma page', 'View my page')}</a>
-    </>
-  );
+  const teteApercu = (lien: string) => {
+    const libelle = sansSchema(lien);
+    const coupe = libelle.lastIndexOf('/') + 1;
+    return (
+      <>
+        <div className="adm-adresse-entete h-9 min-w-0">
+          <span className="min-w-0 self-center truncate px-2.5 text-[13px] text-white/55" title={libelle} translate="no">{libelle.slice(0, coupe)}<span className="font-medium text-white">{libelle.slice(coupe)}</span></span>
+          <BoutonAdresse key={lien} adresse={lien} />
+        </div>
+        <a href={demo ? '#page' : lien} target={demo ? undefined : '_blank'} rel={demo ? undefined : 'noopener'} className={classeBouton.secondaire}><Icone nom="ui-ouvrir" taille={15} className="shrink-0" />{l('Voir ma page', 'View my page')}</a>
+      </>
+    );
+  };
   const titre = onglets.find(o => o.id === onglet)!.nom;
   const surReglage = (q: SousReglage) => onglet === 'reglages' && sousReglage === q;
   const sousMenus: { nom: string; elements: { id: string; nom: string; icone: string; courant: boolean; faire: () => void }[] }[] = [
@@ -870,6 +871,8 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
       ...(api.comptes ? [{ id: 'comptes', nom: 'Comptes', icone: 'nav-comptes', courant: onglet === 'comptes', faire: () => { if (onglet !== 'comptes') choisirOnglet('comptes'); else fil?.retour(); } }] : []),
     ] },
   ].filter(g => g.elements.length);
+  const plan = blocs.filter(b => compte.principal || !TYPES_PRINCIPAL.includes(b.type));
+  const iconeBloc = (b: Bloc) => b.icone && ICONES[b.icone] ? b.icone : typeDe(b, reglages.langue).picto;
   // La palette : tout ce que la barre et les écrans savent faire, au clavier.
   const gAller = l('Aller à', 'Go to'), gPage = l('Actions', 'Actions'), gReglages = l('Réglages', 'Settings'), gCompte = l('Compte', 'Account');
   const commandes: Commande[] = [
@@ -884,7 +887,11 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
     { id: 'redirection', nom: l('Redirection', 'Redirect'), icone: 'nav-redirection', groupe: gReglages, faire: () => versReglage('redirection') },
     ...(peutAcheter ? [{ id: 'offres', nom: l('Voir les offres', 'See plans'), icone: 'nav-offre', groupe: gCompte, mots: 'Starter Pro Premium', faire: () => ouvrirOffres() }] : []),
     // Les blocs de la page se trouvent aussi par leur nom ou leur adresse : Entrée ouvre leur rangée dans Ma page.
-    ...blocs.map(b => ({ id: `bloc-${b.id}`, nom: nomBloc(b, reglages.langue), icone: (b.icone && ICONES[b.icone] ? b.icone : typeDe(b, reglages.langue).picto) ?? 'bloc-lien', groupe: l('Blocs', 'Blocks'), mots: b.url, recherche: true, faire: () => { choisirOnglet('page'); ouvrirBloc(b); } })),
+    ...plan.map(b => ({ id: `bloc-${b.id}`, nom: nomBloc(b, reglages.langue), icone: iconeBloc(b), groupe: l('Blocs', 'Blocks'),
+      mots: [b.url, b.sousTitre, b.description, typeDe(b, reglages.langue).nom, b.preuve?.source,
+        !b.public && l('masqué', 'hidden'), (b.debut || b.fin || b.creneau) && l('programmé', 'scheduled'),
+        ...(b.cache ?? []), ...(b.audience?.sources ?? [])].filter(Boolean).join(' '),
+      recherche: true, faire: () => { if (onglet === 'page' || choisirOnglet('page')) setDemandeBloc(b.id); } })),
     ...autresPages.map((p, i) => ({ id: `page-${i}-${p.nom}`, nom: l(`Passer sur ${p.nom}`, `Switch to ${p.nom}`), icone: 'nav-pages', groupe: gCompte, faire: p.action })),
     { id: 'sortir', nom: l('Me déconnecter', 'Sign out'), icone: 'nav-sortir', groupe: gCompte, faire: deconnexion },
   ];
@@ -962,6 +969,24 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
               <Icone nom={o.icone} taille={17} className="shrink-0" />{o.nom}
             </button>
           ))}
+          {grand && onglet === 'page' && plan.length > 0 && (
+            <div className="adm-nav-groupe adm-plan">
+              <button type="button" className="adm-nav-titre flex items-center gap-2" aria-expanded={planOuvert} aria-controls="plan-page" onClick={() => setPlanOuvert(!planOuvert)}>
+                {l('Mes blocs', 'My blocks')} <span>{plan.length}</span>
+                <Icone nom="ui-chevron" taille={13} className={`ml-auto ${planOuvert ? '' : '-rotate-90'}`} />
+              </button>
+              <div id="plan-page" hidden={!planOuvert}>
+                {plan.map(b => (
+                  <button type="button" key={b.id} className="adm-nav-item w-full" aria-current={idOuvert === b.id || undefined}
+                    title={nomBloc(b, reglages.langue)} onClick={() => setDemandeBloc(b.id)}>
+                    <Icone nom={iconeBloc(b)} taille={16} className="shrink-0" />
+                    <span className="flex-1 truncate">{nomBloc(b, reglages.langue)}</span>
+                    {!b.public && <><Icone nom="masque" taille={14} /><span className="sr-only">{l('Masqué', 'Hidden')}</span></>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {sousMenus.map(g => (
             <div key={g.nom} className="adm-nav-groupe" role="group" aria-label={g.nom}>
               <p className="adm-nav-titre" aria-hidden="true">{g.nom}</p>
@@ -989,22 +1014,22 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
       <div className="adm-travail">
       <header className="adm-topbar sticky top-0 z-30">
         {/* Au téléphone, l'en-tête porte l'adresse de la page et son état : la copier ne prend plus une ligne au-dessus de la page. */}
-        <div className="mx-auto flex min-h-[72px] max-w-[1120px] items-center gap-3 px-4 lg:hidden">
+        <div className="mx-auto flex min-h-[64px] max-w-[1120px] items-center gap-1 px-3 sm:gap-3 sm:px-4 lg:hidden">
           {/* Tant que la page n'est pas prête, l'anneau de « Bien démarrer » prend la place de la photo : la liste ne passe plus avant la page. */}
           {onglet === 'page' && demarrage.actif
             ? <AnneauDemarrage faites={demarrage.faites} total={demarrage.etapes.length} onClick={() => setDemarrageOuvert(true)} />
             : avatar('h-9 w-9', 24)}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold leading-tight" translate="no">{courte}</p>
+            <p className="truncate text-[14px] font-semibold leading-tight" title={courte} translate="no"><span className="max-[359px]:hidden">{courte}</span><span className="min-[360px]:hidden">{compte.domaine || `@${compte.pseudo}`}</span></p>
             <p className="adm-topbar-etat flex items-center gap-1 text-[12px] leading-tight" data-erreur={sauvegarde === 'erreur' || undefined} aria-live="polite">
               {signe}{indicateur}
             </p>
           </div>
           {/* La loupe ouvre la palette au téléphone aussi : la même recherche qu'au bureau, sans clavier à monter d'office. */}
-          {onglet !== 'page' && <button type="button" onClick={() => setPalette(true)} className="adm-topbar-loupe grid h-11 w-11 shrink-0 place-items-center" aria-label={l('Rechercher', 'Search')}><Icone nom="nav-recherche" taille={20} /></button>}
+          <button type="button" onClick={() => setPalette(true)} className="adm-topbar-loupe grid h-11 w-11 shrink-0 place-items-center" aria-label={l('Rechercher', 'Search')}><Icone nom="nav-recherche" taille={20} /></button>
           <BoutonCopier compact texte={adresse} label={l('Copier l’adresse de ta page', 'Copy your page’s address')} onCopie={noterPartage} />
           {/* Sous 390 px, l'œil seul, sans cadre : l'adresse garde la place d'être lue. */}
-          <button type="button" onClick={() => setApercu(true)} className="adm-button-outline adm-apercu-bouton flex min-h-11 items-center justify-center gap-1.5 px-3.5 text-[13px] font-medium max-[389px]:w-11 max-[389px]:px-0"><Icone nom="ui-oeil" taille={17} className="shrink-0" /><span className="max-[389px]:sr-only">{l('Aperçu', 'Preview')}</span></button>
+          <button type="button" onClick={() => setApercu(true)} className="adm-button-outline adm-apercu-bouton flex min-h-11 items-center justify-center gap-1.5 px-3.5 text-[13px] font-medium max-[459px]:w-11 max-[459px]:px-0"><Icone nom="ui-oeil" taille={17} className="shrink-0" /><span className="max-[459px]:sr-only">{l('Aperçu', 'Preview')}</span></button>
         </div>
         {/* Au bureau, une seule rangée, d'un bord à l'autre de la zone : le nom de l'écran, puis ce qui sert ici. Pas de barre vide, pas de deuxième titre.
             Sur Ma page, elle ne couvre que l'édition : l'adresse et « Voir ma page » sont en tête de l'aperçu (24 octobre 2026, trois zones). */}
@@ -1051,7 +1076,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
             demarrage={demarrage} demarrageOuvert={demarrageOuvert} fermerDemarrage={() => setDemarrageOuvert(false)} demandeDesign={demandeDesign} designOuvert={() => setDemandeDesign(null)}
             demandeAjout={demandeAjout} ajoutOuvert={() => setDemandeAjout(null)}
             appel={grand ? null : appel()} bandeaux={grand ? bandeaux : null}
-            teteApercu={teteApercu} />}
+            demandeBloc={demandeBloc} blocDemandeTraite={() => setDemandeBloc(null)} teteApercu={teteApercu} />}
           {onglet === 'stats' && <OngletStats charger={chargerStats} adresse={adressePartage(compte, reglages.domaine)} pseudo={compte.pseudo} joursMax={initial.paiement ? joursStats(compte.plan, droits.stats) : 365} onOffres={peutAcheter ? ouvrirOffres : undefined}
             ouvrirApps={reglages.ouvrirApps} onActiverApps={() => changerReglages({ ...reglages, ouvrirApps: true })} liste={<MaListe api={api} onIntegrations={() => choisirOnglet('integrations')} />} blocs={blocs} semaine={api.semaine} urlExport={api.urlStats} />}
           {onglet === 'integrations' && <OngletIntegrations api={api} blocs={blocs} sousOuverte={sousIntegration} sousLue={() => setSousIntegration(null)}
@@ -1096,9 +1121,10 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
 
       {apercu && (
         <div ref={fenetreApercu} className="adm-fondu fixed inset-0 z-40 flex flex-col bg-black/80 backdrop-blur-sm lg:hidden" role="dialog" aria-modal="true" aria-label={l('Aperçu de ta page', 'Preview of your page')}>
-          <div className="adm-apercu relative min-h-0 flex-1 overflow-y-auto"><PageLiens page={page} apercu /></div>
+          <div key={mobile.source} className="adm-apercu relative min-h-0 flex-1 overflow-y-auto"><PageLiens page={mobile.visite} apercu adresseApercu={mobile.adresse} /></div>
           {/* Sous la page, pas par-dessus : le bouton ne cache jamais le bas de la page. */}
-          <div className="flex shrink-0 justify-center border-t border-white/[0.08] bg-nuit px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+          <div className="flex shrink-0 flex-col items-center gap-2 border-t border-white/[0.08] bg-nuit px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+            {mobile.outils(false)}
             <button ref={fermerApercu} type="button" onClick={() => setApercu(false)} className={`${classeBouton.principal} w-full max-w-sm`}>{l('Fermer l’aperçu', 'Close preview')}</button>
           </div>
         </div>

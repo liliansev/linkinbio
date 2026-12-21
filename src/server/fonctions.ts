@@ -8,8 +8,7 @@ import { lireNote } from './avis.ts';
 import { VERSION_CGU } from '../lib/legal.ts';
 import { ARTICLES_FLUX, ORIGINE_ADMIN, ORIGINE_PUBLIQUE, PRINCIPAL, TYPES_PRINCIPAL, urlPage } from '../lib/types.ts';
 import { masquerAcces } from '../lib/acces.ts';
-import { composerMoment } from '../lib/moments.ts';
-import { composerAudience, provenance } from '../lib/provenance.ts';
+import { composerVisite, provenance } from '../lib/provenance.ts';
 import { adresse, email, pseudo, validerBloc, validerReglages } from '../lib/valider.ts';
 import { apercuSite as lireApercu } from './apercu.ts';
 import { articlesDe } from './flux.ts';
@@ -155,7 +154,7 @@ function composerPage(compte: db.Compte, s: string): PagePublique {
   // Le pays du visiteur, que seul Cloudflare peut dire (le serveur retire l'en-tête venu d'ailleurs) : un bloc réservé à
   // quelques pays ne se montre pas à qui n'en a pas.
   const ici = pays(getRequestHeader('cf-ipcountry'));
-  const blocs = composerAudience(composerMoment(permis, maintenant), provenance({ s, ua: getRequestHeader('user-agent') ?? '', referent: getRequestHeader('referer') ?? '' }))
+  const blocs = composerVisite(permis, maintenant, provenance({ s, ua: getRequestHeader('user-agent') ?? '', referent: getRequestHeader('referer') ?? '' }))
     .filter(b => pourPays(b, ici));
   const prises = db.placesParBloc(compte.id);
   const page = pageDuCompte(compte, process.env, maintenant);
