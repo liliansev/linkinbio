@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hopla · Bannières LinkedIn</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:36px;background:#f3f3f0;color:#111;font:15px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:auto}h1{font-size:32px;letter-spacing:-1px;margin:0 0 6px}p{color:#666;margin:0 0 24px}.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0}button,select,a.download{font:inherit;border:1px solid #d4d4d0;background:white;color:#111;padding:10px 14px;border-radius:8px;cursor:pointer;text-decoration:none}button[aria-pressed=true]{background:#1f35ff;color:white;border-color:#1f35ff}a.download{margin-left:auto;background:#ffd400;border-color:#ffd400}.stage{overflow:auto;padding-bottom:24px}.profile{width:1000px;max-width:100%;transition:width .2s;background:white;border:1px solid #ddd;border-radius:12px;overflow:hidden}.profile.mobile{width:390px}.cover{display:block;width:100%;height:auto}.body{height:190px;position:relative;padding:74px 24px 24px}.avatar{position:absolute;width:120px;height:120px;left:24px;top:-60px;border:5px solid white;background:#ecece8;display:grid;place-items:center;border-radius:50%;font-size:13px;color:#666}.mobile .avatar{width:100px;height:100px;top:-32px;left:16px}.mobile .body{padding:80px 16px 24px}.body b{display:block;font-size:23px;letter-spacing:-.4px}.body p{margin-top:2px;font-size:14px}.company .avatar{border-radius:12px;width:96px;height:96px;top:-32px}.company .body{padding-top:72px}.note{font-size:13px;max-width:780px;margin:18px 0}footer{font-size:13px;display:flex;gap:20px;flex-wrap:wrap}footer a{color:#555}output{color:#666;font-size:13px}@media(max-width:600px){body{padding:20px 12px}h1{font-size:27px}a.download{margin-left:0}.toolbar{gap:7px}button,select,a.download{padding:9px 10px}}
+</style>
+<main>
+<h1>Hopla, en bleu et jaune.</h1>
+<p>Les bannières LinkedIn, prêtes à importer.</p>
+<div class="toolbar">
+<select aria-label="Type de bannière" id="format"><option value="profil">Profil personnel</option><option value="page">Page entreprise</option></select>
+<button id="desktop" aria-pressed="true">Desktop</button>
+<button id="mobile" aria-pressed="false">Mobile</button>
+<output id="dimensions">1 584 × 396 px</output>
+<a class="download" id="download" href="hopla-linkedin-profil-1584x396.png" download>Télécharger le PNG</a>
+</div>
+<div class="stage">
+<article class="profile" id="preview">
+<img class="cover" id="cover" src="hopla-linkedin-profil-1584x396.png" alt="Hopla. Tout ce que tu fais. Un lien qui te ressemble. hopla.page">
+<div class="body"><div class="avatar" aria-hidden="true">Photo</div><b id="name">Lilian Sevoumian</b><p id="subtitle">Créateur de Hopla</p></div>
+</article>
+</div>
+<p class="note">Simulation de lecture à 1 000 et 390 px, avec un avatar indicatif. Un seul fichier par type de page sert sur mobile et desktop. Le recadrage réel dépend de l’interface LinkedIn et doit être contrôlé à l’import.</p>
+<footer><a href="hopla-linkedin-profil-1584x396.png" download>PNG profil</a><a href="hopla-linkedin-page-1512x256.png" download>PNG entreprise</a><a href="prompts.md">Prompts Imagegen</a><a href="https://www.linkedin.com/help/linkedin/answer/a568217/">Spécifications profil</a><a href="https://www.linkedin.com/help/billing/answer/a563309">Spécifications page</a></footer>
+</main>
+<script>
+const preview=document.querySelector('#preview'),format=document.querySelector('#format'),cover=document.querySelector('#cover'),download=document.querySelector('#download');
+function setSize(mobile){preview.classList.toggle('mobile',mobile);document.querySelector('#mobile').setAttribute('aria-pressed',String(mobile));document.querySelector('#desktop').setAttribute('aria-pressed',String(!mobile))}
+document.querySelector('#mobile').onclick=()=>setSize(true);document.querySelector('#desktop').onclick=()=>setSize(false);
+format.onchange=()=>{const company=format.value==='page';const file=company?'hopla-linkedin-page-1512x256.png':'hopla-linkedin-profil-1584x396.png';cover.src=file;download.href=file;preview.classList.toggle('company',company);document.querySelector('#name').textContent=company?'Hopla':'Lilian Sevoumian';document.querySelector('#subtitle').textContent=company?'Ton petit coin d’internet':'Créateur de Hopla';document.querySelector('#dimensions').textContent=company?'1 512 × 256 px':'1 584 × 396 px';cover.alt=company?'Hopla. Un lien qui te ressemble. hopla.page':'Hopla. Tout ce que tu fais. Un lien qui te ressemble. hopla.page'};
+</script>
+</html>
