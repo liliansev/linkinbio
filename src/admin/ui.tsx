@@ -4,6 +4,7 @@ import { Icone, NOMS_RESEAUX } from '../components/Icone.tsx';
 import { useL } from '../accueil/langue.ts';
 import type { Animation, Langue } from '../lib/types.ts';
 import { COULEURS_SOURCES } from '../lib/stats.ts';
+import { montrerChamp, zoneClavier } from '../lib/clavier.ts';
 import { useCouche } from './couches.ts';
 import type { ReactNode } from 'react';
 
@@ -323,7 +324,54 @@ export function Feuille({ ouverte, onFermer, retenir, titre, children, pied, cot
   const [sortie, setSortie] = useState(false);
   const [tire, setTire] = useState(0);
   // La hauteur visible quand le clavier est ouvert (iOS ne réduit ni la fenêtre ni les dvh) : la feuille s'y tient.
-  const [visible, setVisible] = useState<{ h: number; haut: number } | null>(null);
+  const [visible, setVisible] = useState<ReturnType<typeof zoneClavier>>(null);
+  // Le clavier peut déjà être levé quand on passe du choix d'un bloc à son éditeur.
+  // Safari déplace parfois la fenêtre une deuxième fois après la fin de son animation.
+  useLayoutEffect(() => {
+    const feuille = ref.current;
+    if (!ouverte || !feuille) return;
+    const vue = window.visualViewport;
+    const mesurer = () => {
+      const zone = zoneClavier(innerHeight, vue);
+      setVisible(v => v?.h === zone?.h && v?.haut === zone?.haut ? v : zone);
+    };
+    const ajuster = () => {
+      const actif = document.activeElement;
+      if (actif instanceof HTMLElement && feuille.contains(actif) && actif.matches('input, textarea, [contenteditable=true]')) montrerChamp(actif);
+    };
+    let frame = 0, fin = 0;
+    const suivre = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { mesurer(); ajuster(); });
+    };
+    const saisie = () => {
+      suivre();
+      clearTimeout(fin);
+      fin = window.setTimeout(suivre, 400);
+    };
+    mesurer();
+    // Quand le navigateur redimensionne aussi la mise en page, le corps change de taille sans décalage de la fenêtre.
+    const corps = feuille.querySelector('.adm-feuille-corps');
+    const ro = new ResizeObserver(ajuster);
+    if (corps) ro.observe(corps);
+    vue?.addEventListener('resize', suivre);
+    vue?.addEventListener('scroll', suivre);
+    window.addEventListener('resize', suivre);
+    window.addEventListener('scroll', suivre);
+    feuille.addEventListener('focusin', saisie);
+    feuille.addEventListener('focusout', saisie);
+    return () => {
+      ro.disconnect();
+      vue?.removeEventListener('resize', suivre);
+      vue?.removeEventListener('scroll', suivre);
+      window.removeEventListener('resize', suivre);
+      window.removeEventListener('scroll', suivre);
+      feuille.removeEventListener('focusin', saisie);
+      feuille.removeEventListener('focusout', saisie);
+      cancelAnimationFrame(frame);
+      clearTimeout(fin);
+    };
+  }, [ouverte]);
   const geste = useRef<{ y: number; t: number } | null>(null);
   // Posée sur une autre fenêtre (les offres par-dessus Ajouter), la feuille ne rajoute pas de voile : un seul assombrissement,
   // celui du dessous. Lu une fois la page à jour, avant d'être peint : une fenêtre qui se ferme au même moment ne compte pas.
@@ -393,15 +441,13 @@ export function Feuille({ ouverte, onFermer, retenir, titre, children, pied, cot
       else if (!ref.current.contains(document.activeElement)) { e.preventDefault(); premier.focus(); }
     };
     document.addEventListener('keydown', touche);
-    const vv = window.visualViewport;
-    const suivre = () => { if (vv) setVisible(innerHeight - vv.height > 120 ? { h: vv.height, haut: vv.offsetTop } : null); };
-    vv?.addEventListener('resize', suivre);
-    vv?.addEventListener('scroll', suivre);
     const avant = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     // Le champ qui a l'autoFocus (au bureau seulement, voir lib/clavier.ts) garde la main ; sinon la feuille prend le focus.
-    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
-    return () => { vv?.removeEventListener('resize', suivre); vv?.removeEventListener('scroll', suivre); setVisible(null); document.removeEventListener('keydown', touche); document.body.style.overflow = avant; 
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('keydown', touche);
+      document.body.style.overflow = avant;
       // Le focus revient d'où il venait, sauf si une autre feuille vient de le prendre (Ajouter qui ouvre l'éditeur sur son premier champ).
       const ici = document.activeElement;
       const libre = !ici || ici === document.body || !!ref.current?.contains(ici);
@@ -432,15 +478,15 @@ export function Feuille({ ouverte, onFermer, retenir, titre, children, pied, cot
 
   return (
     <div className={`fixed inset-0 z-50 flex items-end justify-center ${cote ? 'sm:items-stretch sm:justify-end sm:p-4' : 'sm:items-center'}`} role="dialog" aria-modal="true" aria-label={titre} data-sortie={sortie || undefined} data-calque={cote ? undefined : 'centre'}
-      style={visible ? { top: visible.haut, height: visible.h, bottom: 'auto' } : undefined}>
+      data-clavier={visible ? '' : undefined} style={visible ? { top: visible.haut, height: visible.h, bottom: 'auto' } : undefined}>
       <button type="button" tabIndex={-1} aria-hidden="true" className={`adm-fondu absolute inset-0 ${apercu ? 'bg-[#f3eee5] sm:bg-black/[0.04]' : cote ? 'bg-black/[0.04]' : pardessus ? '' : 'bg-black/40'}`} onClick={() => fermer()} />
       {apercu && <div inert className="adm-fondu pointer-events-none absolute inset-x-0 top-0 bottom-[57dvh] flex items-center justify-center px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 sm:hidden">{apercu}</div>}
       <div ref={ref} tabIndex={-1}
-        style={{ ...(tire ? { transform: `translateY(${tire}px)`, transition: 'none' } : {}), ...(visible ? { maxHeight: visible.h - 8, height: 'auto' } : plafond ? { maxHeight: plafond, minHeight: Math.min(plancher, plafond) || undefined } : {}) }}
+        style={{ ...(tire ? { transform: `translateY(${tire}px)`, transition: 'none' } : {}), ...(visible ? { maxHeight: '100%' } : plafond ? { maxHeight: plafond, minHeight: Math.min(plancher, plafond) || undefined } : {}) }}
         className={`adm-feuille relative flex ${large ? 'adm-feuille-large' : apercu ? 'h-[57dvh] sm:h-auto sm:w-[400px]' : cote ? 'max-h-[58dvh] sm:max-h-none sm:w-[400px]' : 'max-h-[92dvh]'} w-full flex-col border border-b-0 border-white/10 bg-nuit shadow-[0_-12px_40px_-16px_rgba(0,0,0,0.18)] sm:border-b ${large ? '' : petite ? 'adm-feuille-petite sm:max-w-[440px]' : moyenne ? 'adm-feuille-moyenne sm:max-w-[560px]' : 'sm:max-w-lg'} ${classe}`}>
         <PoserFilFeuille.Provider value={setFilEnfant}>
         {nue ? rendre(children) : <>
-        <div {...tirer} className="shrink-0 touch-none select-none">
+        <div {...tirer} className="adm-feuille-tete shrink-0 touch-none select-none">
           <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-white/20 sm:hidden" />
           <header className="flex items-center justify-between gap-3 px-5 pt-2.5 pb-2 sm:pt-4">
             {/* Dans une sous-page, la flèche ramène d'un cran et le titre devient le sien : on sait où l'on est, et comment revenir. */}

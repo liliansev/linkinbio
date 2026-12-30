@@ -301,7 +301,7 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 .adm-appel-sous > .adm-appel:hover { background: var(--adm-bleu-fonce); }
 .adm-appel-sous > .adm-appel:focus-visible { outline-color: var(--adm-bleu); }
 @media (min-width: 1024px) { .adm-appel-sous { display: none; } }
-.adm-topbar { border-bottom: 1px solid var(--adm-trait); background: #fdfdfc; }
+.adm-topbar { padding-top: env(safe-area-inset-top); border-bottom: 1px solid var(--adm-trait); background: #fdfdfc; }
 @media (min-width: 1024px) { .adm-topbar { border-bottom-color: #ececea; background: #fff; } }
 /*
  * Au téléphone, l'en-tête est bleu (22 octobre 2026), comme la barre latérale au bureau et le haut de
@@ -388,6 +388,20 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 .adm-groupe > :first-child { border-top-left-radius: 13px; border-top-right-radius: 13px; }
 .adm-groupe > :last-child { border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }
 .adm-feuille { border-radius: 16px 16px 0 0; }
+.adm-feuille-corps { scroll-padding-block: 12px; overflow-anchor: none; }
+/* Pendant la saisie, le clavier prend déjà la place de l'indicateur d'accueil.
+   Le titre et la validation restent dans la zone visible, seul le formulaire défile. */
+.adm [data-clavier] { padding-block: max(8px, env(safe-area-inset-top)) 0; }
+.adm [data-clavier] > .adm-feuille > footer { padding-block: 8px; }
+.adm [data-clavier] > .adm-feuille > .adm-feuille-corps { padding-bottom: 12px; }
+.adm [data-clavier] > .adm-feuille > .adm-feuille-tete > header { padding-block: 4px; }
+@media (max-width: 639.98px) {
+  .adm [data-clavier] > .adm-feuille > .adm-feuille-tete > div { display: none; }
+  /* Le fond de la page ne réapparaît pas entre la validation et la barre du clavier translucide. */
+  .adm [data-clavier] > .adm-feuille::after {
+    content: ''; position: absolute; inset: 100% -1px auto; height: 100vh; background: #fff; pointer-events: none;
+  }
+}
 
 @media (min-width: 640px) { .adm-feuille { border-radius: 16px; } }
 /* Au téléphone, les gestes de Ma page se posent sur la barre des onglets, à portée du pouce : la page
@@ -1295,6 +1309,25 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 
 /* Au téléphone, les groupes de la feuille d'un bloc prennent le même bord. */
 .adm .adm-groupe { border: 1.5px solid var(--adm-trait-groupe); }
+/* Édition au téléphone : les champs sur le papier et les réglages réunis en une liste. */
+.adm .adm-feuille-bloc { border: 0; box-shadow: 0 -12px 40px -16px rgb(10 10 30 / 0.28); }
+.adm-feuille-bloc > .adm-feuille-tete > header { padding-block: 3px 10px; }
+.adm-feuille-bloc .adm-feuille-titre { font-weight: 650; }
+.adm-feuille-bloc .adm-feuille-retour { color: var(--adm-bleu); }
+.adm-feuille-bloc .adm-editeur { gap: 14px; }
+.adm .adm-feuille-bloc .adm-field { border-width: 1px; padding-block: 10px; }
+.adm .adm-feuille-bloc .adm-field:focus { box-shadow: 0 0 0 3px rgb(41 43 255 / 0.13), inset 0 0 0 0.5px var(--adm-bleu); }
+.adm .adm-feuille-bloc .adm-field[aria-invalid='true'] { box-shadow: 0 0 0 3px rgb(217 45 32 / 0.1); }
+.adm .adm-options-bloc { background: var(--adm-fond); border: 0; }
+.adm-options-bloc > * { min-height: 48px; }
+.adm-options-bloc > div { display: grid; }
+.adm-options-bloc > button > svg { color: var(--adm-bleu); }
+.adm-feuille-bloc > footer { border-color: var(--adm-filet); }
+@media (max-width: 639.98px) {
+  .adm-feuille-bloc { border-radius: 22px 22px 0 0; }
+  .adm [data-clavier] > .adm-feuille-bloc { height: 100%; }
+  .adm [data-clavier] .adm-feuille-bloc .adm-editeur { gap: 10px; }
+}
 /* Le titre de l'écran, au bureau : la grotesque de l'accueil. */
 .adm .adm-entete-bureau h1 { font-family: 'Bricolage Grotesque Variable', 'Geist Variable', sans-serif; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
 /* « Colle une adresse ou cherche un bloc » : le même bord que les champs, plus haut, son « + » en bleu. */

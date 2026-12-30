@@ -26,7 +26,7 @@ import { reseauxDePartage } from '../lib/provenance.ts';
 import { Etiquette, FournisseurOffre, Reserve, offreDe, useDroits, useVoirOffres } from './offre.tsx';
 import type { Fonction } from '../lib/abonnement.ts';
 import type { SuiteAchat } from '../lib/achat.ts';
-import { focusAuto, focusSaisie } from '../lib/clavier';
+import { focusAuto, focusSaisie, montrerChamp, zoneClavier } from '../lib/clavier';
 import { ChampDocument, ChampLieu, ChampNoteVocale, ChampsCoordonnees, ChampsFaq, ChampsGalerie } from './ChampsBlocs.tsx';
 import { DestinationListe } from './OngletIntegrations.tsx';
 import { choix, useL, useLangue } from '../accueil/langue.ts';
@@ -268,7 +268,6 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
     const blocPage = () => document.querySelector<HTMLElement>(`.adm-toile [data-id="${CSS.escape(bloc.id)}"]`);
     const feuille = () => document.querySelector<HTMLElement>('.adm-feuille-bloc');
     const sousEntete = () => (document.querySelector('.adm-topbar')?.getBoundingClientRect().bottom ?? 72) + 12;
-    const clavier = () => !!window.visualViewport && innerHeight - window.visualViewport.height > 120;
     // Les puces d'état (masqué, programmé…) se posent au-dessus du bloc : leur place compte, elles disent ce qu'on vient de régler.
     const puces = (el: HTMLElement) => {
       const p = el.querySelector('.lp-ed-puces');
@@ -277,11 +276,13 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
     const mesurer = () => {
       const el = blocPage();
       const h = innerHeight;
-      setPlafond(Math.round(el ? Math.min(h * 0.86, Math.max(h * 0.5, h - sousEntete() - puces(el) - el.offsetHeight - 14)) : h * 0.92));
+      // Si le clavier réduit la fenêtre entière, la priorité va au formulaire plutôt qu'à l'aperçu.
+      const place = el ? Math.min(h * 0.86, Math.max(h * 0.5, h - sousEntete() - puces(el) - el.offsetHeight - 14)) : h * 0.92;
+      setPlafond(Math.round(Math.min(h - 12, Math.max(400, place))));
     };
     const ajuster = () => {
       const el = blocPage(), f = feuille();
-      if (!el || !f || clavier()) return;
+      if (!el || !f || innerHeight < 480 || zoneClavier(innerHeight, window.visualViewport)) return;
       const r = el.getBoundingClientRect();
       const haut = sousEntete() + puces(el), bas = innerHeight - f.offsetHeight - 12;
       const cible = Math.max(haut, Math.min(r.top, bas - r.height));
@@ -358,7 +359,12 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
     } else {
       // Les autres champs sont sur la première page : on y revient, le champ fautif sous les yeux.
       if (!bureau && page !== null) allerA(null);
-      if (r.erreurs.note || r.erreurs.nombre || r.erreurs.source || bureau || page !== null) setTimeout(() => document.querySelector<HTMLElement>('.adm-editeur [aria-invalid="true"]')?.focus(), page !== null ? 60 : 0);
+      requestAnimationFrame(() => {
+        const cible = document.querySelector<HTMLElement>('.adm-editeur:not([hidden]) [aria-invalid="true"]');
+        if (!cible) return;
+        cible.focus({ preventScroll: !bureau });
+        if (!bureau) montrerChamp(cible);
+      });
     }
     return null;
   }
@@ -863,7 +869,8 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
   // lien Calendly qui vient d'en devenir un) : on sait lequel est ouvert. Un texte, une preuve ou la dernière vidéo gardent
   // celui de leur genre, leur « titre » n'étant pas un nom.
   const sonNom = ['texte', 'preuve', 'derniere-video'].includes(b.type) ? '' : b.type === 'lieu' ? b.titre.trim() || b.adressePostale.split('\n')[0].trim() : b.titre.trim();
-  const titre = nouveau ? type.nom : [sonNom || type.nom, !b.public && tr('masqué', 'hidden'), horsCreneauOuDates(b, !!droits.heure) && tr('programmé', 'scheduled')].filter(Boolean).join(' · ');
+  const titreNeuf = !bureau && b.type === 'lien' && !b.partenariat ? tr('Ajouter un lien', 'Add a link') : type.nom;
+  const titre = nouveau ? titreNeuf : [sonNom || type.nom, !b.public && tr('masqué', 'hidden'), horsCreneauOuDates(b, !!droits.heure) && tr('programmé', 'scheduled')].filter(Boolean).join(' · ');
   const ligne = 'flex min-h-11 items-center gap-2 bureau:min-h-9';
 
   const grilleIcones = icones && (
@@ -963,7 +970,7 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
   // Avant l'adresse, l'aide d'un bloc neuf, sous le champ qui l'attend : les sites qui conviennent (agendas, soutiens,
   // boutiques) ; pour un lien, ce qu'une adresse collée devient, puisque le choix des blocs ne nomme plus ces blocs-là.
   const aideNeuf = !nouveau ? undefined
-    : b.type === 'lien' && !b.partenariat ? (droits.vitrine ? tr('Colle une vidéo, une musique, un agenda, un produit ou une page de soutien : le bloc s’adapte.', 'Paste a video, music, a calendar, a product or a support page: the block adapts.') : tr('Colle une vidéo ou une musique : elle se lit dans ta page.', 'Paste a video or music: it plays right in your page.'))
+    : b.type === 'lien' && !b.partenariat ? (droits.vitrine ? tr('Hopla reconnaît les vidéos, agendas et produits.', 'Hopla recognizes videos, calendars and products.') : tr('Les vidéos et la musique se lisent sur ta page.', 'Videos and music play on your page.'))
     : type.aide && `${type.aide}.`;
   // Une fois l'adresse là, une ligne cochée dit ce qu'elle fera, pour chaque bloc qui mène quelque part : la même forme partout.
   const aideType = app ? ok(tr(`Ce lien s’ouvre directement dans l’app ${app}, même depuis ${['Instagram', 'TikTok'].filter(n => n !== app).join(' ou ')}.`, `This link opens straight in the ${app} app, even from ${['Instagram', 'TikTok'].filter(n => n !== app).join(' or ')}.`))
@@ -980,14 +987,59 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
     // Une boutique, un stage, un atelier : la page montre la photo et le prix, et mène à la fiche, où l'on achète ou réserve.
     : b.type === 'produit' ? ok(tr(`Sa photo et son prix s’affichent, et il mène à ${nomSite(adresseValide) || hoteDe(adresseValide)}.`, `Its photo and price show up, and it links to ${nomSite(adresseValide) || hoteDe(adresseValide)}.`))
     : undefined;
+  const labelAdresse = b.type === 'derniere-video' ? tr('Adresse de ta chaîne YouTube', 'Your YouTube channel address')
+    : b.type === 'flux' ? tr('Adresse de ton blog ou de son flux RSS', 'Your blog or RSS feed address')
+    : b.type === 'video' ? tr('Adresse de la vidéo', 'Video address')
+    : b.type === 'musique' ? tr('Adresse du titre, de l’album ou du podcast', 'Track, album or podcast address')
+    : b.type === 'produit' ? tr('Adresse du produit', 'Product address')
+    : b.type === 'reservation' ? tr('Adresse de ton agenda', 'Your calendar address')
+    : b.type === 'soutien' ? tr('Adresse de ta page de soutien', 'Your support page address') : tr('URL du lien', 'Link URL');
+  const idAideUrl = useId();
+  const champVide = !b.url.trim();
+  const peutColler = !bureau && champVide && typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  async function collerUrl() {
+    const champ = document.querySelector<HTMLInputElement>('#bloc-adresse');
+    if (!champ) return;
+    let texte: string;
+    try {
+      texte = (await navigator.clipboard.readText()).trim();
+    } catch {
+      if (champ.isConnected && !champ.value.trim()) setErreur(tr('Appuie longtemps dans le champ, puis choisis Coller.', 'Press and hold the field, then choose Paste.'));
+      return;
+    }
+    if (!champ.isConnected || champ.value.trim()) return;
+    if (!adresseSaisie(texte) && !(b.type === 'lien' && numeroAppel(texte))) {
+      setErreur(tr('Copie un lien avant de le coller ici.', 'Copy a link before pasting it here.'));
+      return;
+    }
+    immediat.current = true;
+    setErreurs(({ url: _url, ...autres }) => autres);
+    setB(avant => ({ ...avant, url: texte }));
+  }
   const champAdresse = avecUrl && (
-    <Champ label={b.type === 'derniere-video' ? tr('Adresse de ta chaîne YouTube', 'Your YouTube channel address') : b.type === 'flux' ? tr('Adresse de ton blog ou de son flux RSS', 'Your blog or RSS feed address') : b.type === 'video' ? tr('Adresse de la vidéo', 'Video address') : b.type === 'musique' ? tr('Adresse du titre, de l’album ou du podcast', 'Track, album or podcast address') : b.type === 'produit' ? tr('Adresse du produit', 'Product address') : b.type === 'reservation' ? tr('Adresse de ton agenda', 'Your calendar address') : b.type === 'soutien' ? tr('Adresse de ta page de soutien', 'Your support page address') : tr('Adresse', 'Address')} erreur={erreurDe('url')} aide={aideType}>
-      <input id="bloc-adresse" className={classeSaisie} type="url" inputMode="url" autoCapitalize="none" autoCorrect="off"
-        placeholder={b.type === 'derniere-video' ? 'https://youtube.com/@…' : b.type === 'video' ? 'https://youtu.be/…' : b.type === 'musique' ? 'https://open.spotify.com/…' : b.type === 'soutien' ? 'https://paypal.me/…' : b.type === 'reservation' ? 'https://calendly.com/…' : 'https://…'}
-        value={b.url} onChange={e => { if (!e.target.value.trim()) efface.current = true; maj({ url: e.target.value }); }} onBlur={() => lireAdresse()} autoFocus={focusAuto(nouveau && !bloc.url)}
-        onPaste={e => { const texte = e.clipboardData.getData('text'); if (!b.url.trim() && adresseSaisie(texte)) setTimeout(() => lireAdresse(texte)); }}
-        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('bloc-titre')?.focus(); } }} />
-    </Champ>
+    <div>
+      <label htmlFor="bloc-adresse" className="adm-champ-nom mb-1.5 block text-[13px] font-semibold text-white">{labelAdresse}</label>
+      <div className="relative">
+        <input id="bloc-adresse" name="link-url" className={`${classeSaisie} ${peutColler ? 'pr-20' : ''}`} type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
+          aria-invalid={erreurDe('url') ? true : undefined} aria-describedby={erreurDe('url') || aideType ? idAideUrl : undefined}
+          enterKeyHint={b.type === 'derniere-video' ? 'done' : 'next'}
+          placeholder={b.type === 'derniere-video' ? 'https://youtube.com/@…' : b.type === 'video' ? 'https://youtu.be/…' : b.type === 'musique' ? 'https://open.spotify.com/…' : b.type === 'soutien' ? 'https://paypal.me/…' : b.type === 'reservation' ? 'https://calendly.com/…' : 'https://…'}
+          value={b.url} onChange={e => { if (!e.target.value.trim()) efface.current = true; maj({ url: e.target.value }); }} onBlur={() => lireAdresse()} autoFocus={focusAuto(nouveau && !bloc.url)}
+          onPaste={e => { const texte = e.clipboardData.getData('text'); if (!b.url.trim() && adresseSaisie(texte)) setTimeout(() => lireAdresse(texte)); }}
+          onKeyDown={e => {
+            if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            const suivant = document.getElementById('bloc-titre');
+            if (suivant) suivant.focus({ preventScroll: !bureau });
+            else e.currentTarget.blur();
+          }} />
+        {peutColler && <button type="button" className="absolute inset-y-0 right-0 min-w-11 px-3.5 text-[14px] font-semibold text-bleu active:opacity-60"
+          onClick={collerUrl}>{tr('Coller', 'Paste')}</button>}
+      </div>
+      {erreurDe('url')
+        ? <p id={idAideUrl} role="alert" className="mt-1.5 text-[13px] font-medium leading-snug text-red-300">{erreurDe('url')}</p>
+        : aideType && <div id={idAideUrl} className="mt-1.5 text-[12.5px] leading-snug text-white/55">{aideType}</div>}
+    </div>
   );
   /*
    * Ce que l'adresse d'un lien appelle (24 octobre 2026) : une vidéo, un agenda, une page de soutien, une fiche de
@@ -1029,13 +1081,14 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
   // Sans Starter, ce que l'offre ferait de l'adresse se dit juste sous elle, avant le texte.
   const vitrineSousAdresse = phraseVitrine && (appel === 'flux' ? <Reserve fonction="flux" phrase={phraseVitrine} />
     : <Reserve fonction="vitrine" type={appel as TypeVitrine} phrase={phraseVitrine} />);
-  const champUrl = avecUrl && (gestesAdresse.length || noteVedette ? (
-    <div>
+  // Garder le même champ et son focus quand une suggestion arrive en cours de saisie.
+  const champUrl = avecUrl && (
+    <div className="min-w-0">
       {champAdresse}
       {gestesAdresse.length > 0 && <div ref={gestes} className="flex flex-wrap items-center gap-x-4">{gestesAdresse}</div>}
       {noteVedette}
     </div>
-  ) : champAdresse);
+  );
   /*
    * La vignette d'un lien ou la photo d'un produit, posée au début du champ de son texte (23 octobre 2026, demandé par
    * Lilian : « le bouton est trop gros […] un plus à côté, ou une icône très discrète, un crayon ») : l'image, l'icône
@@ -1091,8 +1144,11 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
           nom que la page montre déjà, celui du site, en attendant sa lecture. */}
       <div className="relative">
         <input id="bloc-titre" className={`${classeSaisie} adm-field-vignette`} value={b.titre} onChange={e => maj({ titre: e.target.value })} maxLength={160} autoFocus={focusAuto(nouveau && !avecUrl)}
+          autoComplete="off" enterKeyHint="done" onKeyDown={e => {
+            if (!bureau && e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) e.currentTarget.blur();
+          }}
           aria-invalid={erreurDe('titre') ? true : undefined} aria-describedby={erreurDe('titre') ? idTitre : undefined}
-          placeholder={lecture && !b.titre ? (produit ? tr('Lecture de la boutique…', 'Reading the shop…') : tr('Lecture du site…', 'Reading the site…')) : produit || musique ? '' : rdv ? titreParDefaut('reservation', reglages.langue) : (adresseValide && nomSite(adresseValide)) || tr('Mon super lien', 'My awesome link')} />
+          placeholder={lecture && !b.titre ? (produit ? tr('Lecture de la boutique…', 'Reading the shop…') : tr('Lecture du site…', 'Reading the site…')) : produit || musique ? '' : rdv ? titreParDefaut('reservation', reglages.langue) : (adresseValide && nomSite(adresseValide)) || tr('Ex. Mon portfolio', 'e.g. My portfolio')} />
         {vignetteChamp}
       </div>
       {erreurDe('titre') && <span id={idTitre} role="alert" className="mt-1.5 block text-[13px] font-medium leading-snug text-red-300">{erreurDe('titre')}</span>}
@@ -1391,23 +1447,19 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
         {/* Les gestes courants après le texte, à portée (Lilian, 22 et 24 octobre 2026) : la visibilité, une ligne qui dit ce
             qui est réglé et mène à sa page (le bloc sur la page ou non, selon la date, l'heure, le réseau), puis « Mis en
             avant », qui pose juste sous lui la ligne de ce qu'il ouvre : l'apparence, ou l'animation d'un rendez-vous. */}
-        <div className={groupe}>
+        <div className={`${groupe} adm-options-bloc`}>
           {ligneRegle('visibilite', dejaVisible, dejaVisible !== 'Visible')}
           {enAvant && <div className="px-4"><Interrupteur label={tr('Mis en avant', 'Featured')} actif={b.vedette} onChange={v => maj({ vedette: v })} /></div>}
           {vedettePage && ligneRegle(vedettePage, vedettePage === 'apparence' ? resumeApparence : resumeAnimation, vedettePage === 'animation' && b.animation !== 'auto')}
-        </div>
-
-        {/* Ce que la page ne montre pas attend derrière une seule ligne, qui dit ce qui est réglé ; elle mène à sa page, la flèche de l'en-tête ramène. */}
-        {!plusVide && (
-          <div className={groupe}>
+          {!plusVide && (
             <button id={`${idPlus}-ligne`} type="button" onClick={() => { vibrer(4); allerA('plus'); }}
               className="flex min-h-12 w-full items-center gap-3 px-4 text-left transition hover:bg-white/[0.03] active:bg-white/[0.05]">
               <span className="shrink-0 whitespace-nowrap text-[14.5px] font-semibold text-white">{tr('Plus de réglages', 'More settings')}</span>
               <span className="min-w-0 flex-1 truncate text-right text-[13.5px] font-medium text-bleu">{reglees}</span>
               <Icone nom="ui-chevron" taille={16} className="-rotate-90 shrink-0 text-white/55" />
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         {!nouveau && compteClics && clics > 0 && <p className="text-center text-[13px] tabular-nums text-white/55">{tr(`${clics.toLocaleString('fr-FR')} clic${clics > 1 ? 's' : ''} au total`, `${clics.toLocaleString('en-US')} click${clics > 1 ? 's' : ''} in total`)}</p>}
 
