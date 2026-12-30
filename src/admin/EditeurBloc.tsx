@@ -265,7 +265,7 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
   const [plafond, setPlafond] = useState<number>();
   useLayoutEffect(() => {
     if (bureau) return;
-    const blocPage = () => document.querySelector<HTMLElement>(`.adm-toile [data-id="${CSS.escape(bloc.id)}"]`);
+    const blocPage = () => document.querySelector<HTMLElement>(`:is(.adm-toile, .adm-liste-blocs) [data-id="${CSS.escape(bloc.id)}"]`);
     const feuille = () => document.querySelector<HTMLElement>('.adm-feuille-bloc');
     const sousEntete = () => (document.querySelector('.adm-topbar')?.getBoundingClientRect().bottom ?? 72) + 12;
     // Les puces d'état (masqué, programmé…) se posent au-dessus du bloc : leur place compte, elles disent ce qu'on vient de régler.
@@ -293,7 +293,7 @@ export function EditeurBloc({ bloc, reglages, nouveau, bureau = false, garde, on
     const suivre = () => { mesurer(); ajuster(); };
     const ro = new ResizeObserver(suivre);
     // La page entière : un bloc qui grandit (mis en avant, une image) la fait grandir aussi, même s'il est redessiné à neuf.
-    for (const x of [document.querySelector('.adm-toile'), feuille()]) if (x) ro.observe(x);
+    for (const x of [document.querySelector('.adm-toile, .adm-liste-blocs'), feuille()]) if (x) ro.observe(x);
     addEventListener('resize', suivre);
     return () => { ro.disconnect(); removeEventListener('resize', suivre); };
   }, [bureau, bloc.id]);

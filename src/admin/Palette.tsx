@@ -4,6 +4,7 @@ import { Icone } from '../components/Icone.tsx';
 import { useL } from '../accueil/langue.ts';
 import { focusAuto, focusSaisie } from '../lib/clavier.ts';
 import { useCouche } from './couches.ts';
+import { useZoneClavier } from './ui.tsx';
 
 /*
  * La palette de commandes (10 novembre 2026, refonte du back office à la Linear, demandée par Lilian : « pas assez de
@@ -45,6 +46,8 @@ export function Palette({ ouverte, fermer, commandes }: { ouverte: boolean; ferm
   const liste = useRef<HTMLUListElement>(null);
   const champ = useRef<HTMLInputElement>(null);
   const fermeture = useRef<HTMLButtonElement>(null);
+  const panneau = useRef<HTMLDivElement>(null);
+  const visible = useZoneClavier(ouverte, panneau);
   const id = useId();
   const trouvees = useMemo(() => filtrerCommandes(commandes, requete), [commandes, requete]);
   useCouche(ouverte, () => { fermer(); return true; });
@@ -53,7 +56,7 @@ export function Palette({ ouverte, fermer, commandes }: { ouverte: boolean; ferm
   useEffect(() => { setActif(0); }, [requete]);
   useEffect(() => {
     liste.current?.querySelector<HTMLElement>(`[data-index="${actif}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [actif]);
+  }, [actif, requete, visible]);
   // Ce qui avait la main avant l'ouverture, relevé avant que le champ ne la prenne, pour la lui rendre ensuite.
   const avantRef = useRef<HTMLElement | null>(null);
   if (ouverte && !avantRef.current) avantRef.current = document.activeElement as HTMLElement | null;
@@ -61,6 +64,7 @@ export function Palette({ ouverte, fermer, commandes }: { ouverte: boolean; ferm
     if (!ouverte) return;
     const avant = avantRef.current;
     if (focusAuto()) focusSaisie(champ.current);
+    else panneau.current?.focus({ preventScroll: true });
     const corps = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = corps; avantRef.current = null; if (avant?.isConnected) avant.focus({ preventScroll: true }); };
@@ -69,6 +73,7 @@ export function Palette({ ouverte, fermer, commandes }: { ouverte: boolean; ferm
   if (!ouverte) return null;
   const lancer = (c: Commande | undefined) => { if (!c) return; fermer(); requestAnimationFrame(() => c.faire()); };
   const touche = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.target === fermeture.current || e.nativeEvent.isComposing)) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActif(a => Math.min(trouvees.length - 1, a + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActif(a => Math.max(0, a - 1)); }
     else if (e.key === 'Home') { e.preventDefault(); setActif(0); }
@@ -87,15 +92,18 @@ export function Palette({ ouverte, fermer, commandes }: { ouverte: boolean; ferm
   });
 
   return createPortal(
-    <div className="adm adm-palette-fond fixed inset-0 z-[80] flex items-start justify-center px-4 pt-[12vh]" onPointerDown={e => { if (e.target === e.currentTarget) fermer(); }}>
-      <div role="dialog" aria-modal="true" aria-label={l('Commandes', 'Commands')} className="adm-palette" onKeyDown={touche}
-        onMouseDown={e => { if (e.target !== champ.current && !(e.target as HTMLElement).closest('button')) e.preventDefault(); }}>
+    <div className="adm adm-palette-fond fixed inset-0 z-[80] flex items-start justify-center px-4 pt-[12vh]" data-clavier={visible ? '' : undefined}
+      style={visible ? { top: visible.haut, height: visible.h, bottom: 'auto' } : undefined} onPointerDown={e => { if (e.target === e.currentTarget) fermer(); }}>
+      <div ref={panneau} tabIndex={-1} role="dialog" aria-modal="true" aria-label={l('Commandes', 'Commands')} className="adm-palette" onKeyDown={touche}
+        onMouseDown={e => { if (e.target !== champ.current && (visible || !(e.target as Element).closest('button'))) e.preventDefault(); }}>
         <div className="adm-palette-tete">
           <Icone nom="nav-recherche" taille={18} className="adm-palette-loupe shrink-0" />
-          <input ref={champ} aria-label={l('Rechercher une commande ou un bloc', 'Search commands or blocks')} value={requete} onChange={e => setRequete(e.target.value)} placeholder={l('Aller à, ajouter, régler…', 'Go to, add, set…')}
+          <input ref={champ} aria-label={l('Rechercher une commande ou un bloc', 'Search commands or blocks')} value={requete} onChange={e => setRequete(e.target.value)} placeholder={l('Chercher un bloc ou une action', 'Find a block or action')}
             role="combobox" aria-expanded="true" aria-controls={id} aria-activedescendant={trouvees[actif] ? `${id}-${actif}` : undefined} aria-autocomplete="list"
             className="adm-palette-champ" spellCheck={false} autoComplete="off" />
-          <button ref={fermeture} type="button" onClick={fermer} className="adm-palette-fermer" aria-label={l('Fermer', 'Close')}><kbd className="adm-touche">{l('Échap', 'Esc')}</kbd></button>
+          <button ref={fermeture} type="button" onClick={fermer} className="adm-palette-fermer" aria-label={l('Fermer', 'Close')}>
+            <Icone nom="ui-fermer" taille={18} className="bureau:hidden" /><kbd className="adm-touche hidden bureau:inline">{l('Échap', 'Esc')}</kbd>
+          </button>
         </div>
         <ul ref={liste} id={id} role="listbox" className="adm-palette-liste" aria-label={l('Commandes', 'Commands')}>
           {groupes.map(g => (

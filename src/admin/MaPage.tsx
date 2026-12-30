@@ -16,7 +16,8 @@ import type { Droits } from '../lib/droits.ts';
 import type { Destination } from '../lib/demarrage.ts';
 import { urlReseau } from '../lib/demarrage.ts';
 import { adresseSaisie } from '../lib/valider.ts';
-import { verifierBloc } from '../lib/editionBloc.ts';
+import { correspondAuFiltre, placerBloc, verifierBloc } from '../lib/editionBloc.ts';
+import type { FiltreBlocs } from '../lib/editionBloc.ts';
 import { versType } from '../lib/detection.ts';
 import { ICONES } from '../lib/icones.ts';
 import { PageLiens } from '../components/PageLiens.tsx';
@@ -52,7 +53,7 @@ import { focusSaisie } from '../lib/clavier';
  * ses blocs ouvre sa rangée. Elle se regarde aussi sur un ordinateur, comme la
  * voient les visiteurs.
  *
- * Au téléphone, rien ne change : on édite la page elle-même. Le nom et la bio
+ * Au téléphone, la liste et la page s'éditent avec les mêmes feuilles. Le nom et la bio
  * se tapent en place ; la photo, les réseaux et chaque bloc s'ouvrent d'un
  * toucher, dans une feuille du bas qui laisse voir la page au-dessus ; un bloc
  * maintenu se déplace (Lilian, 18 octobre 2026).
@@ -124,7 +125,7 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
   liberer: () => boolean;
   /** Ferme l'éditeur du bloc (le design prend sa place, la rangée se replie). Faux s'il est retenu. */
   fermerEdition: () => boolean;
-  /** Les gestes d'une rangée, au bureau : l'œil, Dupliquer, Retirer. */
+  /** Les gestes d'une rangée : l'œil, Dupliquer, Retirer. */
   gestes: Gestes;
   envoyerImage: (d: string) => Promise<string>;
   /** Un message en bas de l'écran, avec son Annuler. */
@@ -176,6 +177,28 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
   const id = useId();
   const principal = compte.principal;
   const visibles = blocs.filter(b => principal || !TYPES_PRINCIPAL.includes(b.type));
+  const cleVue = `hopla-vue-blocs:${compte.pseudo}`;
+  // Les premiers pas mènent à la photo et à la bio. Une page déjà remplie s'ouvre en liste.
+  const [enListe, setEnListe] = useState(visibles.length >= 2 && !demarrage.actif);
+  // Le serveur et le premier rendu du navigateur commencent avec la même vue.
+  useLayoutEffect(() => {
+    try {
+      const vue = localStorage.getItem(cleVue);
+      if (vue) setEnListe(vue === 'liste');
+    } catch { /* Stockage privé. */ }
+  }, [cleVue]);
+  const [filtre, setFiltre] = useState<FiltreBlocs>('tous');
+  const changerVue = (liste: boolean) => {
+    setEnListe(liste);
+    try { localStorage.setItem(cleVue, liste ? 'liste' : 'page'); } catch { /* Stockage privé. */ }
+    scrollTo({ top: 0 });
+  };
+  // La recherche, le sommaire et l'aperçu peuvent ouvrir un bloc hors filtre.
+  // L'éditeur en cours reste monté, même si sa visibilité change pendant la saisie.
+  const selection = filtre === 'tous' ? visibles : visibles.filter(b => correspondAuFiltre(b, filtre));
+  const horsFiltre = !!neuf || (!!choisi && !selection.some(b => b.id === choisi));
+  const filtreActif = horsFiltre ? 'tous' : filtre;
+  useEffect(() => { if (horsFiltre) setFiltre('tous'); }, [horsFiltre]);
   const neufVu = neuf && brouillonNeuf(neuf.bloc, reglages.langue);
   const avecNeuf = avecLeNeuf(visibles, neufVu, !!neuf?.enBas);
   // La page se dessine comme les visiteurs la verront : sans Starter, aux couleurs de son thème. Les réglages, eux, gardent tout.
@@ -286,6 +309,11 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
   // Revenu d'un bloc neuf par sa flèche : la liste se rouvre telle qu'on l'avait quittée, une fois.
   useEffect(() => {
     if (!demandeAjout) return;
+    if (grand && !demandeAjout.brouillon) {
+      ouvrirAjout();
+      ajoutOuvert?.();
+      return;
+    }
     enBas.current = demandeAjout.enBas;
     brouillonAjout.current = demandeAjout.brouillon ?? null;
     setAdresseAjout(demandeAjout.brouillon?.url ?? '');
@@ -387,6 +415,7 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
   function aller(d: Destination) {
     vibrer(5);
     if (d === 'lien') return ajouter('lien');
+    if (!grand && (d === 'photo' || d === 'bio')) setEnListe(false);
     if (d === 'photo') return choisirFichier(fichier.current, grand ? photoBureau.current : toile.current?.querySelector('.lp-ed-photo'));
     if (d === 'theme') return ouvrirCote('design');
     if (d === 'reseaux') return ouvrirCote('reseaux');
@@ -402,6 +431,18 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
   const badge = principal && <Interrupteur label={tr('Badge vérifié', 'Verified badge')} actif={reglages.profil.badge} onChange={v => profil({ badge: v })} />;
   const design = <DesignTiroirs key={cleDesign} reglages={reglages} onChange={onReglages} envoyerImage={envoyerImage} principal={principal} vedettes={blocs.filter(b => b.vedette).length} pied={badge} initial={tiroirDepart} />;
   const reseaux = <OngletApparence reglages={reglages} onChange={onReglages} envoyerImage={envoyerImage} principal={principal} parties={['reseaux']} pseudo={pseudoReseau} onPseudo={() => setPseudoReseau('')} />;
+  const filtreBlocs = visibles.length > 0 && !neuf && (
+    <FiltrerBlocs blocs={visibles} filtre={filtreActif} changer={f => {
+      if (f === filtreActif || !fermerEdition()) return;
+      setFiltre(f);
+    }} />
+  );
+  const listeBlocs = (
+    <ListeBlocs blocs={filtreActif === 'tous' ? visibles : selection} clics={clics} mobile={!grand}
+      filtrage={filtreActif !== 'tous'} toutMontrer={() => setFiltre('tous')}
+      choisi={choisi} editeur={editeur} neuf={neuf} gestes={{ ...gestes, dupliquer: b => { if (quitterCote()) gestes.dupliquer(b); } }}
+      onOrdonner={ordonner} onOuvrir={ouvrirBloc} fermer={fermerEdition} onAjouter={() => ouvrirAjout()} />
+  );
 
   if (grand) {
     const enDesign = cote === 'design';
@@ -491,8 +532,13 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
 
                   <ChampAjout principal={principal} onChoisir={ajouter} onColler={coller} onReseau={reseau} demande={demandeChamp} demandeVue={() => setDemandeChamp(false)} />
 
-                  <ListeBlocs blocs={visibles} clics={clics} choisi={choisi} editeur={editeur} neuf={neuf} gestes={{ ...gestes, dupliquer: b => { if (quitterCote()) gestes.dupliquer(b); } }}
-                    onOrdonner={ordonner} onOuvrir={ouvrirBloc} fermer={fermerEdition} onAjouter={() => ouvrirAjout()} />
+                  <section aria-label={tr('Mes blocs', 'My blocks')}>
+                    <div className="adm-blocs-outils">
+                      <h2>{tr('Mes blocs', 'My blocks')} <span className="adm-blocs-total">{visibles.length}</span></h2>
+                      {filtreBlocs}
+                    </div>
+                    {listeBlocs}
+                  </section>
                 </>
               )}
             </div>
@@ -543,15 +589,40 @@ export function MaPage({ compte, reglages, blocs, clics, visiteurs, grand, chois
         {/* La feuille de « Bien démarrer », que l'anneau de l'en-tête ouvre. */}
         <HautLiens compte={compte} reglages={reglages} demarrage={demarrage} aller={aller} annoncer={annoncer} feuille={demarrageOuvert} fermerFeuille={fermerDemarrage} />
 
-        {astuce && (
-          <p className="mb-3 flex items-center justify-center gap-1.5 text-center text-[12px] text-white/65">
-            <Icone nom={visibles.length < 2 ? 'ui-crayon' : 'ui-poignee'} taille={15} className="shrink-0" />
-            {visibles.length < 2 ? tr('Touche pour modifier.', 'Tap to edit.') : tr('Touche pour modifier, maintiens pour déplacer.', 'Tap to edit, hold to move.')}
-          </p>
-        )}
-        <div ref={toile} className="adm-apercu adm-toile relative scroll-mt-24 overflow-hidden rounded-[24px]">
-          <PageLiens page={{ reglages: montree, blocs: avecNeuf, compte }} edition={edition} />
+        <div className="adm-blocs-outils">
+          <div className="adm-vue-mobile" role="radiogroup" aria-label={tr('Mode d’édition', 'Editing mode')} onKeyDown={flechesRadio}>
+            {[true, false].map(liste => (
+              <button type="button" key={String(liste)} role="radio" aria-checked={enListe === liste} tabIndex={enListe === liste ? 0 : -1}
+                onClick={() => { if (enListe !== liste) changerVue(liste); }}>
+                <Icone nom={liste ? 'nav-blocs' : 'nav-page'} taille={17} />
+                {liste ? <>{tr('Blocs', 'Blocks')} <span className="adm-blocs-total">{visibles.length}</span></> : tr('Sur la page', 'On page')}
+              </button>
+            ))}
+          </div>
+          {enListe && filtreBlocs}
         </div>
+        {enListe ? (
+          <>
+            {listeBlocs}
+            {visibles.length > 0 && filtreActif === 'tous' && (
+              <button type="button" onClick={() => ouvrirAjout(true)} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 text-[14px] font-medium text-bleu">
+                <Icone nom="ui-plus" taille={16} />{tr('Ajouter en bas', 'Add at the bottom')}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            {astuce && (
+              <p className="mb-3 flex items-center justify-center gap-1.5 text-center text-[12px] text-white/65">
+                <Icone nom={visibles.length < 2 ? 'ui-crayon' : 'ui-poignee'} taille={15} className="shrink-0" />
+                {visibles.length < 2 ? tr('Touche pour modifier.', 'Tap to edit.') : tr('Touche pour modifier, maintiens pour déplacer.', 'Tap to edit, hold to move.')}
+              </p>
+            )}
+            <div ref={toile} className="adm-apercu adm-toile relative scroll-mt-24 overflow-hidden rounded-[24px]">
+              <PageLiens page={{ reglages: montree, blocs: avecNeuf, compte }} edition={edition} />
+            </div>
+          </>
+        )}
         {appel && <div className="adm-appel-sous">{appel}</div>}
       </div>
 
@@ -655,35 +726,57 @@ function montrerRangee(li: HTMLElement) {
   if (Math.abs(ecart) > 1) scrollBy({ top: ecart, behavior: reduit() ? 'auto' : 'smooth' });
 }
 
-/** Au bureau, une rangée ne se déplace que de haut en bas. */
+function FiltrerBlocs({ blocs, filtre, changer }: { blocs: Bloc[]; filtre: FiltreBlocs; changer: (f: FiltreBlocs) => void }) {
+  const tr = useL();
+  const noms: Record<FiltreBlocs, string> = {
+    tous: tr('Tous', 'All'), liens: tr('Liens', 'Links'), regles: tr('Avec règles', 'With rules'), masques: tr('Masqués', 'Hidden'),
+  };
+  const options = (Object.keys(noms) as FiltreBlocs[]).map(f => ({
+    nom: `${noms[f]} (${blocs.filter(b => correspondAuFiltre(b, f)).length})`,
+    coche: f === filtre, action: () => changer(f),
+  }));
+  return (
+    <Menu label={tr('Filtrer les blocs', 'Filter blocks')} titre={tr(`Filtrer les blocs, ${noms[filtre]}`, `Filter blocks, ${noms[filtre]}`)}
+      elements={options} className={`adm-filtre-blocs ${filtre === 'tous' ? '' : 'text-bleu'}`}>
+      {noms[filtre]} <Icone nom="ui-chevron" taille={14} className="shrink-0" />
+    </Menu>
+  );
+}
+
+/** Une rangée ne se déplace que de haut en bas. */
 const vertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 /**
- * La liste des blocs, au bureau : une rangée par bloc, déplacée par sa poignée,
+ * La liste des blocs : une rangée par bloc, déplacée par sa poignée, au bureau
  * dépliée d'un clic sur ses réglages. Une seule ouverte à la fois : en passant
  * d'une rangée à l'autre, celle qu'on vient de cliquer reste sous la souris.
  */
-function ListeBlocs({ blocs, clics, choisi, editeur, neuf, gestes, onOrdonner, onOuvrir, fermer, onAjouter }: {
+function ListeBlocs({ blocs, clics, choisi, editeur, neuf, gestes, onOrdonner, onOuvrir, fermer, onAjouter, mobile, filtrage, toutMontrer }: {
   blocs: Bloc[]; clics: Record<string, number>; choisi: string | null; editeur: ReactNode; neuf: { bloc: Bloc; enBas: boolean } | null;
   gestes: Gestes; onOrdonner: (blocs: Bloc[]) => void; onOuvrir: (bloc: Bloc) => void; fermer: () => boolean; onAjouter: () => void;
+  mobile: boolean; filtrage: boolean; toutMontrer: () => void;
 }) {
   const langue = useLangue();
   const tr = choix(langue);
   const droits = useDroits();
   const liste = useRef<HTMLUListElement>(null);
+  const [actions, setActions] = useState<string | null>(null);
+  const rang = blocs.findIndex(b => b.id === actions);
+  const cible = blocs[rang];
   const capteurs = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space'] } }),
   );
   function deplacer({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
+    if (filtrage || !over || active.id === over.id) return;
     const de = blocs.findIndex(b => b.id === active.id), vers = blocs.findIndex(b => b.id === over.id);
     if (de < 0 || vers < 0) return;
     vibrer(10);
     onOrdonner(arrayMove(blocs, de, vers));
   }
 
-  const ouvert = choisi ?? neuf?.bloc.id ?? null;
+  // Sur mobile, l'éditeur est déjà dans sa propre feuille, en dehors de la liste.
+  const ouvert = mobile ? null : choisi ?? neuf?.bloc.id ?? null;
   const rangee = (id: string) => liste.current?.querySelector<HTMLElement>(`.adm-rangee[data-id="${CSS.escape(id)}"]`) ?? null;
   // La rangée cliquée et sa hauteur à l'écran avant le clic : celle qui se replie au-dessus d'elle ne la fait pas sauter.
   const ancre = useRef<{ id: string; haut: number; quand: number } | null>(null);
@@ -719,38 +812,81 @@ function ListeBlocs({ blocs, clics, choisi, editeur, neuf, gestes, onOrdonner, o
   }, [ouvert]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Le bloc neuf a sa rangée, en haut ou en bas, à la place qu'il prendra : une fois ajouté, elle reste la même.
-  const rangees = avecLeNeuf(blocs, neuf?.bloc, !!neuf?.enBas);
+  const rangees = mobile ? blocs : avecLeNeuf(blocs, neuf?.bloc, !!neuf?.enBas);
   if (!rangees.length) return (
     <div className="adm-liste-vide">
-      <p>{tr('Ta page n’a encore aucun bloc.', 'Your page has no blocks yet.')}</p>
-      <BoutonSecondaire onClick={onAjouter}><Icone nom="ui-plus" taille={15} className="shrink-0" />{tr('Ajouter un bloc', 'Add a block')}</BoutonSecondaire>
+      {filtrage ? <>
+        <p>{tr('Aucun bloc ne correspond à ce filtre.', 'No blocks match this filter.')}</p>
+        <BoutonSecondaire onClick={toutMontrer}>{tr('Voir tous les blocs', 'Show all blocks')}</BoutonSecondaire>
+      </> : <>
+        <p>{tr('Ta page n’a encore aucun bloc.', 'Your page has no blocks yet.')}</p>
+        <BoutonSecondaire onClick={onAjouter}><Icone nom="ui-plus" taille={15} className="shrink-0" />{tr('Ajouter un bloc', 'Add a block')}</BoutonSecondaire>
+      </>}
     </div>
   );
   return (
-    <DndContext accessibility={accessibilite(tr)} sensors={capteurs} collisionDetection={closestCenter} modifiers={[vertical]} onDragStart={() => vibrer(6)} onDragEnd={deplacer}>
-      <SortableContext items={blocs.map(b => b.id)} strategy={verticalListSortingStrategy}>
-        <ul ref={liste} className="adm-liste-blocs" aria-label={tr('Les blocs de ta page', 'Your page’s blocks')}>
-          {rangees.map(b => (
-            <Rangee key={b.id} bloc={b} droits={droits} clics={clics[b.id] ?? 0} neuf={b.id === neuf?.bloc.id} ouvert={b.id === ouvert}
-              editeur={b.id === ouvert ? editeur : null} ouvrir={ouvrir} fermer={fermer} gestes={gestes} />
-          ))}
-        </ul>
-      </SortableContext>
-    </DndContext>
+    <>
+      <DndContext accessibility={accessibilite(tr)} sensors={capteurs} collisionDetection={closestCenter} modifiers={[vertical]} onDragStart={() => vibrer(6)} onDragEnd={deplacer}>
+        <SortableContext items={blocs.map(b => b.id)} strategy={verticalListSortingStrategy}>
+          <ul ref={liste} className="adm-liste-blocs" aria-label={tr('Les blocs de ta page', 'Your page’s blocks')}>
+            {rangees.map(b => (
+              <Rangee key={b.id} bloc={b} droits={droits} clics={clics[b.id] ?? 0} neuf={!mobile && b.id === neuf?.bloc.id} ouvert={b.id === ouvert} enFeuille={mobile && b.id === choisi}
+                filtrage={filtrage} actionsMobile={mobile ? setActions : undefined}
+                editeur={b.id === ouvert ? editeur : null} ouvrir={ouvrir} fermer={fermer} gestes={gestes} />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      {mobile && cible && (
+        <Feuille ouverte titre={nomBloc(cible, langue)} onFermer={() => setActions(null)} petite>
+          {fermerFeuille => (
+            <div className="flex flex-col gap-1">
+              {actionsBloc(tr, cible, ouvrir, gestes, filtrage ? undefined : { blocs, rang, onOrdonner }).map(action => (
+                <button key={action.icone} type="button" className={`adm-menu-item ${action.danger ? 'text-red-300' : ''}`}
+                  onClick={() => fermerFeuille(() => { setActions(null); action.action(); })}>
+                  <Icone nom={action.icone} taille={18} />{action.nom}
+                </button>
+              ))}
+            </div>
+          )}
+        </Feuille>
+      )}
+    </>
   );
 }
 
-function Rangee({ bloc, droits, clics, neuf, ouvert, editeur, ouvrir, fermer, gestes }: {
+function actionsBloc(tr: Choix, bloc: Bloc, ouvrir: (b: Bloc) => void, gestes: Gestes,
+  position?: { blocs: Bloc[]; rang: number; onOrdonner: (blocs: Bloc[]) => void }) {
+  const actions: { nom: string; icone: string; action: () => void; danger?: boolean }[] = [
+    { nom: tr('Modifier', 'Edit'), icone: 'ui-crayon', action: () => ouvrir(bloc) },
+    { nom: tr('Dupliquer', 'Duplicate'), icone: 'ui-copier', action: () => gestes.dupliquer(bloc) },
+  ];
+  if (position) {
+    const { blocs, rang, onOrdonner } = position;
+    if (rang > 0) actions.push({ nom: tr('Monter', 'Move up'), icone: 'ui-monter', action: () => onOrdonner(placerBloc(blocs, bloc.id, rang - 1)) });
+    if (rang < blocs.length - 1) actions.push({ nom: tr('Descendre', 'Move down'), icone: 'ui-descendre', action: () => onOrdonner(placerBloc(blocs, bloc.id, rang + 1)) });
+  }
+  actions.push({ nom: tr('Retirer de ma page', 'Remove from my page'), icone: 'ui-corbeille', danger: true, action: () => gestes.supprimer(bloc) });
+  return actions;
+}
+
+function Rangee({ bloc, droits, clics, neuf, ouvert, editeur, ouvrir, fermer, gestes, filtrage, actionsMobile, enFeuille }: {
   bloc: Bloc; droits: Droits; clics: number; neuf: boolean; ouvert: boolean; editeur: ReactNode;
   ouvrir: (b: Bloc) => void; fermer: () => boolean; gestes: Gestes;
+  filtrage: boolean; actionsMobile?: (id: string) => void; enFeuille: boolean;
 }) {
   const langue = useLangue();
   const tr = choix(langue);
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: bloc.id, disabled: neuf, attributes: { roleDescription: tr('bloc déplaçable', 'movable block') } });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: bloc.id, disabled: neuf || filtrage, attributes: { roleDescription: tr('bloc déplaçable', 'movable block') } });
   const type = typeDe(bloc, langue);
   const etat = etatBloc(bloc, droits, useContext(HorsLimite).has(bloc.id), langue);
   const nom = neuf ? tr(`Nouveau bloc : ${type?.nom ?? ''}`, `New block: ${type?.nom ?? ''}`) : nomBloc(bloc, langue);
   const sous = neuf ? '' : sousBloc(bloc, nom, langue);
+  const compteur = !ouvert && !neuf && droits.stats && (bloc.type === 'lien' || TYPES_VITRINE.includes(bloc.type)) && (
+    <span className="adm-rangee-clics" data-zero={clics === 0 || undefined} title={tr('Clics au total', 'Total clicks')}>
+      {clics.toLocaleString(tr('fr-FR', 'en-US'))} {tr('clic', 'click')}{clics > 1 || (langue === 'en' && !clics) ? 's' : ''}
+    </span>
+  );
   const idReglages = useId();
   // Ouverte, son en-tête colle sous celui de l'onglet ; un trait d'un pixel le sépare des réglages qui passent dessous,
   // seulement tant qu'il colle (23 octobre 2026).
@@ -775,10 +911,10 @@ function Rangee({ bloc, droits, clics, neuf, ouvert, editeur, ouvrir, fermer, ge
         <Icone nom={picto} taille={18} />
       </span>;
   return (
-    <li ref={setNodeRef} className="adm-rangee" data-id={bloc.id} data-nom={nom} data-ouvert={ouvert || undefined} data-glisse={isDragging || undefined}
+    <li ref={setNodeRef} className="adm-rangee" data-id={bloc.id} data-nom={nom} data-ouvert={ouvert || undefined} data-en-feuille={enFeuille || undefined} data-glisse={isDragging || undefined}
       data-prive={(!neuf && (etat.prive || etat.programme)) || undefined} style={{ transform: CssDnd.Translate.toString(transform), transition }}>
       <div ref={tete} className="adm-rangee-tete">
-        {neuf ? <span className="adm-rangee-poignee" aria-hidden="true" /> : (
+        {filtrage ? null : neuf ? <span className="adm-rangee-poignee" aria-hidden="true" /> : (
           <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} className="adm-rangee-poignee" aria-label={tr(`Déplacer ${nom}`, `Move ${nom}`)} title={tr('Glisser pour déplacer', 'Drag to move')}>
             <Icone nom="ui-poignee" taille={14} />
           </button>
@@ -787,13 +923,17 @@ function Rangee({ bloc, droits, clics, neuf, ouvert, editeur, ouvrir, fermer, ge
         {neuf ? (
           <span className="adm-rangee-bouton">{signe}<span className="adm-rangee-nom">{nom}</span></span>
         ) : (
-          <button type="button" className="adm-rangee-bouton" aria-expanded={ouvert} aria-controls={ouvert ? idReglages : undefined}
+          <button type="button" className="adm-rangee-bouton" aria-expanded={actionsMobile ? undefined : ouvert} aria-haspopup={actionsMobile ? 'dialog' : undefined} aria-controls={ouvert ? idReglages : undefined}
             onClick={() => { vibrer(4); if (ouvert) fermer(); else ouvrir(bloc); }}>
             {signe}
-            <span className="adm-rangee-nom">{nom}</span>
-            {sous && <span className="adm-rangee-sous">{sous}</span>}
-            {/* Masqué, le bloc le dit en toutes lettres, pas seulement par le gris (critique du 27 octobre 2026). */}
-            {!bloc.public && <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[12px] font-medium text-white/70">{tr('Masqué', 'Hidden')}</span>}
+            <span className="adm-rangee-libelle">
+              <span className="adm-rangee-nom" title={nom}>{nom}</span>
+              <span className="adm-rangee-infos">
+                {!bloc.public && <span className="shrink-0 font-medium">{tr('Masqué', 'Hidden')}</span>}
+                {actionsMobile && compteur}
+                {!ouvert && sous && <span className="adm-rangee-sous" title={sous}>{sous}</span>}
+              </span>
+            </span>
             {bloc.vedette && (
               <span className="adm-rangee-marque">
                 <span className="adm-rangee-marque-picto" title={tr('Mis en avant', 'Featured')} aria-hidden="true"><Icone nom="etoile" taille={13} /></span>
@@ -812,9 +952,7 @@ function Rangee({ bloc, droits, clics, neuf, ouvert, editeur, ouvrir, fermer, ge
             {etat.dit && <span className="sr-only">, {etat.dit}</span>}
             {/* Le total des clics de chaque bloc qui mène quelque part, zéro compris, sur tout l'historique que l'offre laisse
                 lire (11 novembre 2026, demandé par Lilian) ; ouverte, la rangée le dit en bas de ses réglages. */}
-            {!ouvert && !neuf && droits.stats && (bloc.type === 'lien' || TYPES_VITRINE.includes(bloc.type)) && (
-              <span className="adm-rangee-clics" data-zero={clics === 0 || undefined} title={tr('Clics au total', 'Total clicks')}>{clics.toLocaleString(tr('fr-FR', 'en-US'))} {tr('clic', 'click')}{clics > 1 ? 's' : ''}</span>
-            )}
+            {!actionsMobile && compteur}
           </button>
         )}
         {ouvert ? !neuf && (
@@ -825,17 +963,17 @@ function Rangee({ bloc, droits, clics, neuf, ouvert, editeur, ouvrir, fermer, ge
           <>
             {/* L'œil et « … » sont des raccourcis de la souris : au clavier, la rangée ouverte par son nom a les mêmes gestes
                 (Visibilité, Dupliquer, Retirer), et la liste ne coûte que deux arrêts par bloc (critique série 2). */}
-            <button type="button" tabIndex={-1} className="adm-rangee-geste" onClick={() => { vibrer(5); gestes.basculer(bloc); }}
+            <button type="button" tabIndex={actionsMobile ? 0 : -1} className="adm-rangee-geste" onClick={() => { vibrer(5); gestes.basculer(bloc); }}
               aria-label={bloc.public ? tr(`Masquer ${nom}`, `Hide ${nom}`) : tr(`Montrer ${nom}`, `Show ${nom}`)} title={bloc.public ? tr('Masquer de ma page', 'Hide from my page') : tr('Montrer sur ma page', 'Show on my page')}>
-              <Icone nom={bloc.public ? 'ui-oeil' : 'ui-masque'} taille={15} />
+              <Icone nom={bloc.public ? 'ui-oeil' : 'ui-masque'} taille={actionsMobile ? 18 : 16} />
             </button>
-            <Menu label={`Gestes : ${nom}`} titre={`Plus de gestes : ${nom}`} className="adm-rangee-geste" tabIndex={-1} elements={[
-              { nom: tr('Modifier', 'Edit'), icone: 'ui-crayon', action: () => ouvrir(bloc) },
-              { nom: tr('Dupliquer', 'Duplicate'), icone: 'ui-copier', action: () => gestes.dupliquer(bloc) },
-              { nom: tr('Retirer de ma page', 'Remove from my page'), icone: 'ui-corbeille', danger: true, action: () => gestes.supprimer(bloc) },
-            ]}>
+            {actionsMobile ? (
+              <button type="button" className="adm-rangee-geste" aria-haspopup="dialog" aria-label={tr(`Actions pour ${nom}`, `Actions for ${nom}`)} onClick={() => actionsMobile(bloc.id)}>
+                <Icone nom="ui-points" taille={19} />
+              </button>
+            ) : <Menu label={tr(`Gestes : ${nom}`, `Actions: ${nom}`)} titre={tr(`Plus de gestes : ${nom}`, `More actions: ${nom}`)} className="adm-rangee-geste" tabIndex={-1} elements={actionsBloc(tr, bloc, ouvrir, gestes)}>
               <Icone nom="ui-points" taille={15} />
-            </Menu>
+            </Menu>}
           </>
         )}
       </div>

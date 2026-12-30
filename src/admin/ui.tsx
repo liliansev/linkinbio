@@ -290,39 +290,7 @@ export function vibrer(ms = 8) {
   try { navigator.vibrate?.(ms); } catch { /* sans vibreur */ }
 }
 
-/**
- * Une feuille qui monte du bas sur téléphone, une fenêtre centrée sur
- * ordinateur. On la ferme en la tirant vers le bas, en touchant le fond, avec
- * Échap ou la croix ; elle redescend avant de disparaître. `children` et `pied`
- * peuvent être des fonctions qui reçoivent `fermer(apres)`, pour qu'une action
- * (enregistrer) laisse la feuille sortir avant d'agir.
- */
-/**
- * Une feuille qui monte du bas (téléphone) ou s'ouvre au centre (ordinateur).
- * `cote` la laisse voir la page derrière : voile transparent, moins haute sur
- * téléphone, posée à droite sur ordinateur. Pour les réglages qu'on juge sur la page.
- * `apercu`, sur téléphone, se pose au-dessus de la feuille : la page en direct,
- * en miniature, qui suit chaque réglage (Lilian, 18 octobre 2026).
- */
-export function Feuille({ ouverte, onFermer, retenir, titre, children, pied, cote = false, apercu, petite = false, moyenne = false, large = false, nue = false, retour, plafond, classe = '' }: { ouverte: boolean; onFermer: () => void; retenir?: () => boolean; titre: string; children: Contenu; pied?: Contenu; cote?: boolean; apercu?: React.ReactNode;
-  /** Une flèche à gauche du titre, qui ramène d'un cran (une sous-page, le choix du bloc). */
-  retour?: { label: string; action: () => void };
-  /** La hauteur la plus grande, en pixels, à la place de celle de `cote` : la feuille d'un bloc laisse voir le bloc au-dessus d'elle. Elle ne rapetisse pas d'une page à l'autre. */
-  plafond?: number;
-  /** Une classe de plus sur la feuille, pour la retrouver. */
-  classe?: string;
-  /** Une petite fenêtre au bureau (440 px, titre de 15) : une question courte, comme Inviter. */
-  petite?: boolean;
-  /** Une fenêtre de 560 px : un message qui se lit, comme « C'est fait ». */
-  moyenne?: boolean;
-  /** Plein écran au téléphone, 1000 px au bureau : les offres. */
-  large?: boolean;
-  /** Sans en-tête ni marges : le contenu pose lui-même son titre, sa croix et son défilement. */
-  nue?: boolean }) {
-  const tr = useL();
-  const ref = useRef<HTMLDivElement>(null);
-  const [sortie, setSortie] = useState(false);
-  const [tire, setTire] = useState(0);
+export function useZoneClavier(ouverte: boolean, ref: React.RefObject<HTMLElement | null>) {
   // La hauteur visible quand le clavier est ouvert (iOS ne réduit ni la fenêtre ni les dvh) : la feuille s'y tient.
   const [visible, setVisible] = useState<ReturnType<typeof zoneClavier>>(null);
   // Le clavier peut déjà être levé quand on passe du choix d'un bloc à son éditeur.
@@ -371,7 +339,44 @@ export function Feuille({ ouverte, onFermer, retenir, titre, children, pied, cot
       cancelAnimationFrame(frame);
       clearTimeout(fin);
     };
-  }, [ouverte]);
+  }, [ouverte, ref]);
+  return visible;
+}
+
+/**
+ * Une feuille qui monte du bas sur téléphone, une fenêtre centrée sur
+ * ordinateur. On la ferme en la tirant vers le bas, en touchant le fond, avec
+ * Échap ou la croix ; elle redescend avant de disparaître. `children` et `pied`
+ * peuvent être des fonctions qui reçoivent `fermer(apres)`, pour qu'une action
+ * (enregistrer) laisse la feuille sortir avant d'agir.
+ */
+/**
+ * Une feuille qui monte du bas (téléphone) ou s'ouvre au centre (ordinateur).
+ * `cote` la laisse voir la page derrière : voile transparent, moins haute sur
+ * téléphone, posée à droite sur ordinateur. Pour les réglages qu'on juge sur la page.
+ * `apercu`, sur téléphone, se pose au-dessus de la feuille : la page en direct,
+ * en miniature, qui suit chaque réglage (Lilian, 18 octobre 2026).
+ */
+export function Feuille({ ouverte, onFermer, retenir, titre, children, pied, cote = false, apercu, petite = false, moyenne = false, large = false, nue = false, retour, plafond, classe = '' }: { ouverte: boolean; onFermer: () => void; retenir?: () => boolean; titre: string; children: Contenu; pied?: Contenu; cote?: boolean; apercu?: React.ReactNode;
+  /** Une flèche à gauche du titre, qui ramène d'un cran (une sous-page, le choix du bloc). */
+  retour?: { label: string; action: () => void };
+  /** La hauteur la plus grande, en pixels, à la place de celle de `cote` : la feuille d'un bloc laisse voir le bloc au-dessus d'elle. Elle ne rapetisse pas d'une page à l'autre. */
+  plafond?: number;
+  /** Une classe de plus sur la feuille, pour la retrouver. */
+  classe?: string;
+  /** Une petite fenêtre au bureau (440 px, titre de 15) : une question courte, comme Inviter. */
+  petite?: boolean;
+  /** Une fenêtre de 560 px : un message qui se lit, comme « C'est fait ». */
+  moyenne?: boolean;
+  /** Plein écran au téléphone, 1000 px au bureau : les offres. */
+  large?: boolean;
+  /** Sans en-tête ni marges : le contenu pose lui-même son titre, sa croix et son défilement. */
+  nue?: boolean }) {
+  const tr = useL();
+  const ref = useRef<HTMLDivElement>(null);
+  const [sortie, setSortie] = useState(false);
+  const [tire, setTire] = useState(0);
+  const visible = useZoneClavier(ouverte, ref);
   const geste = useRef<{ y: number; t: number } | null>(null);
   // Posée sur une autre fenêtre (les offres par-dessus Ajouter), la feuille ne rajoute pas de voile : un seul assombrissement,
   // celui du dessous. Lu une fois la page à jour, avant d'être peint : une fenêtre qui se ferme au même moment ne compte pas.
@@ -510,7 +515,11 @@ export function Feuille({ ouverte, onFermer, retenir, titre, children, pied, cot
           </header>
         </div>
         <div className={`adm-feuille-corps min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 ${pied ? 'pb-4' : 'pb-[max(16px,env(safe-area-inset-bottom))]'}`}>{rendre(children)}</div>
-        {pied && <footer className="shrink-0 border-t border-white/[0.07] px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">{rendre(pied)}</footer>}
+        {/* Si la perte de focus replie le clavier dès l'appui, le bouton bouge avant le clic. */}
+        {pied && <footer className="shrink-0 border-t border-white/[0.07] px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+          onMouseDown={e => { if (visible && (e.target as Element).closest('button')) e.preventDefault(); }}>
+          {rendre(pied)}
+        </footer>}
         </>}
         </PoserFilFeuille.Provider>
       </div>

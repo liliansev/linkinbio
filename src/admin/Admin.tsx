@@ -109,6 +109,8 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
   useEffect(() => { document.documentElement.lang = reglages.langue; }, [reglages.langue]);
   const [clics] = useState(initial.clics);
   const [onglet, setOnglet] = useState<Onglet>('page');
+  // Après avoir modifié un lien depuis ses stats, on retrouve la même période.
+  const [periodeStats, setPeriodeStats] = useState<PeriodeStats>(30);
   // Les offres, par-dessus l'écran en cours : `pour`, la fonction réservée d'où l'on vient ; `vers`, l'offre à mettre en avant sans fonction ;
   // `suite`, ce à quoi l'on revient après l'achat (le bloc d'où l'on vient, le bloc de la vitrine qu'on voulait) ; `resilier`, ouvertes
   // droit sur « Repasser en Gratuit ».
@@ -435,6 +437,15 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
     scrollTo({ top: 0 });
     return true;
   }
+  function allerAuBloc(id: string) {
+    if (onglet === 'page' || choisirOnglet('page')) setDemandeBloc(id);
+  }
+  function naviguer(o: Onglet) {
+    if (o !== onglet) { vibrer(5); choisirOnglet(o); return; }
+    if (o === 'reglages' && sousReglage) { setDemandeReglage('aucune'); return; }
+    if (fil) { fil.retour(); return; }
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
   /** Une sous-page de Réglages, d'où qu'on vienne. */
   function versReglage(quoi: SousReglage) {
     if (onglet !== 'reglages' && !choisirOnglet('reglages')) return;
@@ -541,7 +552,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
     setTimeout(() => {
       const els = [...document.querySelectorAll<HTMLElement>(`:is(.adm-toile, .adm-liste-blocs, .adm-tel-ecran) [data-id="${CSS.escape(id)}"]`)];
       if (!els.length) return;
-      if (!grand) els[0].scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      if (!grand && !document.querySelector('.adm-feuille-bloc')) els[0].scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
       for (const el of els) { el.setAttribute('data-neuf', ''); setTimeout(() => el.removeAttribute('data-neuf'), 1800); }
     }, 260);
   }
@@ -720,7 +731,8 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
     if (!libererEdition()) return;
     const blocs = blocsRef.current;
     const source = blocs.find(b => b.id === bloc.id) ?? bloc;
-    const copie = { ...source, id: `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, titre: source.titre ? `${source.titre} (copie)` : '' };
+    // Dupliquer une vedette ne lui retire pas sa mise en avant.
+    const copie = { ...source, id: `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, vedette: false, titre: source.titre ? `${source.titre} ${l('(copie)', '(copy)')}` : '' };
     // Sans Starter, une copie ne reprend pas des dates : le serveur la refuserait. Rien n'est créé, le message le dit tout de suite.
     if (!droits.programmation && nouvellesDates(undefined, copie)) { setToast(refusProgrammation()); return; }
     const i = blocs.findIndex(b => b.id === bloc.id);
@@ -891,7 +903,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
       mots: [b.url, b.sousTitre, b.description, typeDe(b, reglages.langue).nom, b.preuve?.source,
         !b.public && l('masqué', 'hidden'), (b.debut || b.fin || b.creneau) && l('programmé', 'scheduled'),
         ...(b.cache ?? []), ...(b.audience?.sources ?? [])].filter(Boolean).join(' '),
-      recherche: true, faire: () => { if (onglet === 'page' || choisirOnglet('page')) setDemandeBloc(b.id); } })),
+      recherche: true, faire: () => allerAuBloc(b.id) })),
     ...autresPages.map((p, i) => ({ id: `page-${i}-${p.nom}`, nom: l(`Passer sur ${p.nom}`, `Switch to ${p.nom}`), icone: 'nav-pages', groupe: gCompte, faire: p.action })),
     { id: 'sortir', nom: l('Me déconnecter', 'Sign out'), icone: 'nav-sortir', groupe: gCompte, faire: deconnexion },
   ];
@@ -964,7 +976,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
             <Icone nom="nav-recherche" taille={15} className="shrink-0" /><span className="flex-1">{l('Rechercher', 'Search')}</span><kbd>{toucheK}</kbd>
           </button>
           {onglets.filter(o => o.id !== 'comptes').map(o => (
-            <button key={o.id} type="button" onClick={() => { if (o.id !== onglet) choisirOnglet(o.id); else if (o.id === 'reglages' && sousReglage) setDemandeReglage('aucune'); else fil?.retour(); }}
+            <button key={o.id} type="button" onClick={() => naviguer(o.id)}
               aria-current={onglet === o.id && !(o.id === 'reglages' && sousReglage) ? 'page' : undefined} className="adm-nav-item">
               <Icone nom={o.icone} taille={17} className="shrink-0" />{o.nom}
             </button>
@@ -1028,7 +1040,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
           {/* La loupe ouvre la palette au téléphone aussi : la même recherche qu'au bureau, sans clavier à monter d'office. */}
           <button type="button" onClick={() => setPalette(true)} className="adm-topbar-loupe grid h-11 w-11 shrink-0 place-items-center" aria-label={l('Rechercher', 'Search')}><Icone nom="nav-recherche" taille={20} /></button>
           <BoutonCopier compact texte={adresse} label={l('Copier l’adresse de ta page', 'Copy your page’s address')} onCopie={noterPartage} />
-          {/* Sous 390 px, l'œil seul, sans cadre : l'adresse garde la place d'être lue. */}
+          {/* Sous 460 px, l'œil seul, sans cadre : l'adresse garde la place d'être lue. */}
           <button type="button" onClick={() => setApercu(true)} className="adm-button-outline adm-apercu-bouton flex min-h-11 items-center justify-center gap-1.5 px-3.5 text-[13px] font-medium max-[459px]:w-11 max-[459px]:px-0"><Icone nom="ui-oeil" taille={17} className="shrink-0" /><span className="max-[459px]:sr-only">{l('Aperçu', 'Preview')}</span></button>
         </div>
         {/* Au bureau, une seule rangée, d'un bord à l'autre de la zone : le nom de l'écran, puis ce qui sert ici. Pas de barre vide, pas de deuxième titre.
@@ -1078,7 +1090,8 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
             appel={grand ? null : appel()} bandeaux={grand ? bandeaux : null}
             demandeBloc={demandeBloc} blocDemandeTraite={() => setDemandeBloc(null)} teteApercu={teteApercu} />}
           {onglet === 'stats' && <OngletStats charger={chargerStats} adresse={adressePartage(compte, reglages.domaine)} pseudo={compte.pseudo} joursMax={initial.paiement ? joursStats(compte.plan, droits.stats) : 365} onOffres={peutAcheter ? ouvrirOffres : undefined}
-            ouvrirApps={reglages.ouvrirApps} onActiverApps={() => changerReglages({ ...reglages, ouvrirApps: true })} liste={<MaListe api={api} onIntegrations={() => choisirOnglet('integrations')} />} blocs={blocs} semaine={api.semaine} urlExport={api.urlStats} />}
+            choisie={periodeStats} setChoix={setPeriodeStats} modifierBloc={allerAuBloc}
+            ouvrirApps={reglages.ouvrirApps} onActiverApps={() => changerReglages({ ...reglages, ouvrirApps: true })} liste={<MaListe api={api} onIntegrations={() => choisirOnglet('integrations')} />} blocs={plan} semaine={api.semaine} urlExport={api.urlStats} />}
           {onglet === 'integrations' && <OngletIntegrations api={api} blocs={blocs} sousOuverte={sousIntegration} sousLue={() => setSousIntegration(null)}
             raccourci={raccourci} raccourciVu={() => setRaccourci(null)}
             onAjouter={(t, outil) => { const b = nouveauBloc(t, nouvelId()); choisirOnglet('page'); depuisIntegrations.current = { bloc: b.id, outil, type: t }; ajouterBloc(b); }}
@@ -1110,7 +1123,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
         <ul className={`mx-auto grid max-w-md ${COLONNES[onglets.length] ?? 'grid-cols-4'}`}>
           {onglets.map(o => (
             <li key={o.id}>
-              <button key={o.id} type="button" onClick={() => { if (o.id !== onglet) { vibrer(5); choisirOnglet(o.id); } }} aria-current={onglet === o.id ? 'page' : undefined}
+              <button key={o.id} type="button" onClick={() => naviguer(o.id)} aria-current={onglet === o.id ? 'page' : undefined}
                 className={`flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[11.5px] font-medium transition-colors duration-200 ${onglets.length > 4 ? 'max-[359px]:text-[10.5px]' : ''} ${onglet === o.id ? 'font-semibold text-white' : 'text-white/55'}`}>
                 <span className="grid h-7 w-12 place-items-center"><Icone nom={o.icone} taille={21} /></span>{o.nom}
               </button>

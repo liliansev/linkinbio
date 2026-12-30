@@ -277,7 +277,7 @@ function nomLangue(code: string, langue: Langue) {
 /** Une app nommée par le serveur (« App Instagram ») se dit « Instagram app » en anglais. */
 const nomNavigateur = (nom: string, langue: Langue) => (langue === 'en' && nom.startsWith('App ') ? `${nom.slice(4)} app` : nomServeur(nom, langue));
 
-type Ligne = { cle: string; nom: string; icone?: string; code?: string; valeur: number; couleur?: { picto: string; barre: string } };
+type Ligne = { cle: string; nom: string; icone?: string; code?: string; valeur: number; couleur?: { picto: string; barre: string }; modifier?: () => void };
 
 /**
  * Une répartition : le logo seul devant, le libellé sur une barre pâle à la
@@ -299,7 +299,7 @@ function Repartition({ titre, unite, lignes, total, vide }: { titre: string; uni
         <span className="text-[12px] text-[#5f5f5a]" aria-hidden="true">{unite}</span>
       </div>
       {!lignes.length ? <p className="py-2 text-[14px] text-[#5f5f5a]">{vide ?? tr('Pas encore de données.', 'No data yet.')}</p> : (
-        <ol className="flex flex-col gap-1">
+        <ol className="flex flex-col gap-1" data-modifiable={lignes.some(l => l.modifier) || undefined}>
           {vues.map(l => (
             <li key={l.cle} style={l.couleur && { '--picto': l.couleur.picto, '--barre': l.couleur.barre } as CSSProperties}>
               {/* Le logo devant la barre, seul : jamais posé sur elle. */}
@@ -310,6 +310,12 @@ function Repartition({ titre, unite, lignes, total, vide }: { titre: string; uni
               </span>
               <span className="adm-repartition-valeur">{nombre(l.valeur, langue)}<span className="sr-only"> {unite.toLowerCase()}</span></span>
               <span className="adm-repartition-part">{total ? `${Math.round((l.valeur / total) * 100)}${langue === 'en' ? '' : ' '}%` : ''}</span>
+              {l.modifier && (
+                <button type="button" className="adm-stats-modifier" onClick={l.modifier}
+                  aria-label={tr(`Modifier le bloc ${l.nom}`, `Edit block ${l.nom}`)} title={tr(`Modifier ${l.nom}`, `Edit ${l.nom}`)}>
+                  <Icone nom="ui-crayon" taille={15} />
+                </button>
+              )}
             </li>
           ))}
         </ol>
@@ -413,6 +419,7 @@ function VuesSemaine({ semaine }: { semaine: Semaine }) {
 }
 
 type Proprietes = {
+  choisie: PeriodeStats; setChoix: (periode: PeriodeStats) => void; modifierBloc: (id: string) => void;
   /** Les stats des derniers jours (`30`), ou de dates choisies (`{ du, au }`). */
   charger: (periode: PeriodeStats) => Promise<Stats>; adresse: string; pseudo: string; joursMax?: number;
   /** Ouvre les offres par-dessus les stats, sur celle qui débloque `pour`, ou sur `vers` (un an de stats : Pro). */
@@ -447,11 +454,10 @@ export function OngletStats(props: Proprietes) {
   return <TableauStats {...props} />;
 }
 
-function TableauStats({ charger, adresse, pseudo, joursMax = 365, onOffres, ouvrirApps = true, onActiverApps, liste, blocs = [], urlExport }: Proprietes) {
+function TableauStats({ charger, adresse, pseudo, joursMax = 365, onOffres, ouvrirApps = true, onActiverApps, liste, blocs = [], urlExport, choisie, setChoix, modifierBloc }: Proprietes) {
   const langue = useLangue();
   const tr = choix(langue);
   const grand = useGrandEcran();
-  const [choisie, setChoix] = useState<PeriodeStats>(() => Math.min(30, joursMax));
   const periode = dansHistorique(choisie, joursMax);
   const cle = cleDe(periode);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -474,7 +480,9 @@ function TableauStats({ charger, adresse, pseudo, joursMax = 365, onOffres, ouvr
 
   const lignesLiens: Ligne[] = (stats?.blocs ?? []).map(b => {
     const bloc = blocs.find(x => x.id === b.id);
-    return { cle: b.id, nom: nomServeur(b.titre, langue), valeur: b.clics, icone: bloc?.icone || (bloc ? typeDe(bloc).picto : 'bloc-lien') };
+    // Un lien retiré peut encore figurer dans l'historique.
+    return { cle: b.id, nom: nomServeur(b.titre, langue), valeur: b.clics, icone: bloc?.icone || (bloc ? typeDe(bloc).picto : 'bloc-lien'),
+      modifier: bloc ? () => modifierBloc(bloc.id) : undefined };
   });
   const lignesSources: Ligne[] = (stats?.sources ?? []).map(s => ({ cle: s.nom, nom: nomServeur(s.nom, langue), valeur: s.vues, icone: ICONES_SOURCES[s.nom] ?? 'site', couleur: COULEURS_SOURCES[s.nom] ?? SANS_MARQUE }));
   const lignesAppareils: Ligne[] = (stats?.appareils ?? []).map(s => ({ cle: s.nom, nom: nomServeur(s.nom, langue), valeur: s.vues, icone: ICONES_APPAREILS[s.nom] ?? 'ordinateur' }));

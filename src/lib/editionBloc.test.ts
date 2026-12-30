@@ -1,10 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GARDE_BLOC_COMMENCE, placerBloc, memeBloc, relireBlocCommence, verifierBloc } from './editionBloc.ts';
+import { correspondAuFiltre, GARDE_BLOC_COMMENCE, placerBloc, memeBloc, relireBlocCommence, verifierBloc } from './editionBloc.ts';
 import { nouveauBloc } from './types.ts';
 import type { Bloc } from './types.ts';
 
 const lien = (champs: Partial<Bloc> = {}): Bloc => ({ ...nouveauBloc('lien', 'a'), ...champs });
+
+test('les filtres de la liste gardent l’ordre et distinguent un bloc masqué d’un bloc conditionnel', () => {
+  const blocs = [lien({ public: false }), nouveauBloc('titre', 'b'), lien({ id: 'c', cache: ['youtube'] }),
+    lien({ id: 'd', debut: '2027-01-01', public: false })];
+  const ids = (filtre: Parameters<typeof correspondAuFiltre>[1]) => blocs.filter(b => correspondAuFiltre(b, filtre)).map(b => b.id);
+  assert.deepEqual(ids('liens'), ['a', 'c', 'd']);
+  assert.deepEqual(ids('masques'), ['a', 'd']);
+  assert.deepEqual(ids('regles'), ['c', 'd']);
+  assert.deepEqual(ids('tous'), ['a', 'b', 'c', 'd']);
+});
 
 test('un lien sans adresse ne s’enregistre pas, et l’erreur dit quoi faire', () => {
   assert.deepEqual(verifierBloc(lien()).erreurs, { url: 'Indique l’adresse du lien.' });

@@ -145,7 +145,9 @@ html:has(.adm-shell:not(.adm-entree)) { scrollbar-gutter: stable; }
 .adm-fichier { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .adm ::selection { background: var(--adm-bleu-pale); color: #0a0a0a; }
 .adm { scrollbar-color: rgb(0 0 0 / 0.2) transparent; -webkit-tap-highlight-color: transparent; caret-color: var(--adm-bleu); }
-.adm :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--adm-bleu); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .adm :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--adm-bleu); outline-offset: 2px; }
+}
 /* Dans la page qu'on modifie (et ses aperçus), l'anneau prend la couleur du texte du thème : l'encre du back office disparaîtrait sur un thème sombre. */
 .adm .lp :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible { outline-color: var(--texte); }
 /* Le curseur de saisie aussi : le nom et la bio tapés sur la page prennent la couleur de son texte. */
@@ -326,7 +328,7 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 .adm-icone-seule { border-radius: 12px; transition: opacity 150ms, scale 150ms; }
 .adm-icone-seule:hover { opacity: 0.75; }
 @media (max-width: 1023px) { .adm-topbar .adm-icone-seule { color: #fff; } }
-@media (max-width: 389px) {
+@media (max-width: 459px) {
   .adm-topbar .adm-apercu-bouton, .adm-topbar .adm-apercu-bouton:hover { border-color: transparent; background: none; }
 }
 .adm-entete-titre { font-size: calc(18 * var(--adm-k)); font-weight: 600; letter-spacing: -0.025em; }
@@ -374,7 +376,8 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 .adm-mobile-nav { border-top: 1px solid var(--adm-trait); background: #fff; }
 .adm-mobile-nav button { height: 64px; }
 /* L'onglet ouvert prend le bleu, son picto et son nom, comme une barre d'onglets d'iPhone : sans pastille. */
-.adm-mobile-nav [aria-current='page'] { color: var(--adm-bleu); }
+.adm-mobile-nav [aria-current='page'] { position: relative; color: var(--adm-bleu); }
+.adm-mobile-nav [aria-current='page']::before { content: ''; position: absolute; bottom: 1px; width: 18px; height: 2px; background: currentColor; }
 /* La page posée sur le gris : un trait fin pour son bord (un thème clair se confond sinon avec le fond), une ombre courte dessous. */
 .adm-toile { box-shadow: 0 0 0 1px var(--adm-trait), 0 8px 28px -16px rgb(0 0 0 / 0.25); }
 /* La fin des premiers pas : la page passe au premier plan, cernée de bleu. */
@@ -510,17 +513,57 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
   .adm-depart-familles { columns: 2; column-gap: 12px; }
   .adm-depart-famille { padding: 8px 10px 2px; color: #737373; font-size: calc(12 * var(--adm-k)); font-weight: 600; }
 
-  /*
-   * La liste des blocs : un trait fin autour, une rangée de 44 px par bloc. La
-   * poignée à gauche, le nom et ce qui le distingue, ses clics, puis l'œil et
-   * « … ». La rangée ouverte passe sur un voile bleu, ses réglages dessous.
-   */
+}
+
+/* La liste est commune aux deux formats. Le filtre ne change que les rangées, jamais l'aperçu. */
+.adm-blocs-outils { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.adm-blocs-outils h2 { display: flex; align-items: baseline; gap: 7px; font-size: calc(15 * var(--adm-k)); font-weight: 600; letter-spacing: -0.02em; }
+.adm-blocs-total { font-size: calc(12 * var(--adm-k)); font-weight: 500; font-variant-numeric: tabular-nums; color: #656560; }
+.adm-filtre-blocs { display: flex; min-height: 36px; align-items: center; gap: 5px; padding-inline: 8px; font-size: calc(13.5 * var(--adm-k)); font-weight: 500; white-space: nowrap; }
+.adm-filtre-blocs:is(:hover, [aria-expanded='true']) { color: var(--adm-bleu); }
+.adm-vue-mobile { display: flex; align-items: stretch; gap: 20px; }
+.adm-vue-mobile button { display: flex; min-height: 46px; gap: 6px; align-items: center; font-size: calc(14 * var(--adm-k)); font-weight: 550; white-space: nowrap; color: #55554f; }
+.adm-vue-mobile [aria-checked='true'] { color: var(--adm-bleu); box-shadow: inset 0 -2px 0 currentColor; }
+.adm-vue-mobile [aria-checked='true'] .adm-blocs-total { color: inherit; }
+.adm-rangee-libelle { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; line-height: 1.35; }
+.adm-rangee-infos { display: flex; align-items: baseline; overflow: hidden; color: #5f5f5a; font-size: calc(12 * var(--adm-k)); }
+.adm-rangee-infos:empty { display: none; }
+.adm-rangee-infos > span + span::before { content: '·'; margin: 0 5px; }
+.adm-rangee-infos .adm-rangee-clics { margin-left: 0; padding: 0; }
+.adm-rangee-tete:not(:has(.adm-rangee-poignee)) { padding-left: 12px; }
+.adm-rangee-etats { min-width: 0; max-width: 28%; overflow: hidden; }
+@media (max-width: 1023.98px) {
+  .adm-studio { container: edition / inline-size; max-width: 680px; margin-inline: auto; }
+  .adm-studio .adm-blocs-outils { margin-top: -10px; margin-bottom: 14px; border-bottom: 1px solid var(--adm-trait); }
+  .adm-filtre-blocs { min-height: 44px; padding-inline: 4px; }
+  .adm-studio .adm-rangee-tete { min-height: 64px; padding-right: 1px; gap: 0; }
+  .adm-studio .adm-rangee-tete:has(.adm-rangee-poignee) { padding-left: 0; }
+  .adm-studio .adm-rangee-bouton { padding-left: 0; gap: 10px; }
+  .adm-studio .adm-rangee-nom { font-size: calc(15 * var(--adm-k)); }
+  .adm-studio .adm-rangee-infos, .adm-studio .adm-rangee-infos > span { font-size: calc(12.5 * var(--adm-k)); }
+  .adm-studio .adm-rangee-picto, .adm-studio .adm-rangee-vignette { width: 25px; height: 25px; }
+  .adm-rangee-picto svg { width: 21px; height: 21px; }
+  .adm-studio .adm-rangee { scroll-margin-block: 84px calc(134px + env(safe-area-inset-bottom)); }
+  .adm-studio .adm-rangee[data-en-feuille] { background: var(--adm-bleu-voile); box-shadow: inset 3px 0 var(--adm-bleu); }
+  .adm-studio .adm-rangee-geste[aria-label^='Montrer'], .adm-studio .adm-rangee-geste[aria-label^='Show'] { color: var(--adm-bleu); }
+}
+@media (max-width: 374px) {
+  .adm-vue-mobile { gap: 14px; }
+  .adm-vue-mobile svg { display: none; }
+  .adm-studio .adm-rangee-bouton { gap: 6px; }
+  .adm-studio .adm-rangee-etats { max-width: 18%; }
+}
+@media (max-width: 349px) {
+  .adm-studio .adm-rangee-picto, .adm-studio .adm-rangee-vignette { display: none; }
+}
+
+@layer components {
   .adm-liste-vide { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px; border: 1px solid #e6e6e2; border-radius: 10px; color: #5f5f5a; font-size: calc(13.5 * var(--adm-k)); text-align: center; }
   .adm-liste-blocs { margin: 0; padding: 0; list-style: none; border: 1px solid #e6e6e2; border-radius: 10px; background: #fff; overflow-anchor: none; }
   .adm-rangee { position: relative; background: #fff; transition: background-color 150ms; }
   .adm-rangee + .adm-rangee { border-top: 1px solid #efefec; }
-  .adm-rangee:first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }
-  .adm-rangee:last-child { border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+  .adm-rangee:first-child { border-top-left-radius: 13px; border-top-right-radius: 13px; }
+  .adm-rangee:last-child { border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }
   .adm-rangee:not([data-ouvert]):hover { background: #fafaf9; }
   /* La rangée ouverte passe sur un voile bleu, son picto en bleu : c'est la sélection. */
   .adm-rangee[data-ouvert] { background: var(--adm-bleu-voile); }
@@ -529,7 +572,7 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
   .adm-rangee[data-neuf] { animation: adm-rangee-neuf 1.8s ease-out; }
   @keyframes adm-rangee-neuf { 0%, 35% { background-color: var(--adm-bleu-pale); } }
   .adm-rangee[data-prive] :is(.adm-rangee-nom, .adm-rangee-picto) { color: #6b6b66; }
-  .adm-rangee-tete { display: flex; min-height: 44px; align-items: center; gap: 2px; padding: 0 8px 0 6px; }
+  .adm-rangee-tete { display: flex; min-height: 56px; align-items: center; gap: 2px; padding: 0 8px 0 6px; }
   /* Ouverte, la rangée garde son en-tête collé sous les onglets : son nom et le chevron qui la replie restent en vue,
      même au bas d'un long réglage (23 octobre 2026). */
   .adm-rangee[data-ouvert] > .adm-rangee-tete { position: sticky; top: 101px; z-index: 5; border-top-left-radius: inherit; border-top-right-radius: inherit; background: var(--adm-bleu-voile); }
@@ -541,7 +584,7 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
   .adm-rangee-bouton { display: flex; min-width: 0; flex: 1; align-self: stretch; align-items: center; gap: 8px; padding: 0 6px; border-radius: 6px; text-align: left; }
   .adm .adm-rangee-bouton:focus-visible { outline-offset: -2px; }
   .adm-rangee-picto { flex: none; color: #0a0a0a; }
-  /* Le nom passe d'abord : l'adresse, à côté, se coupe bien avant lui (24 octobre 2026). */
+  /* L'adresse ou le type reste sur une seconde ligne, y compris dans une colonne étroite. */
   .adm-rangee-nom { min-width: 0; flex: 0 1 auto; overflow: hidden; color: #0a0a0a; font-size: calc(13.5 * var(--adm-k)); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .adm-rangee-sous { min-width: 0; flex: 0 1000 auto; overflow: hidden; color: #5f5f5a; font-size: calc(12 * var(--adm-k)); text-overflow: ellipsis; white-space: nowrap; }
   /* « Mis en avant » : l'étiquette citron de l'accueil, son encre vert foncé (12,4:1). */
@@ -556,9 +599,8 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
   .adm-rangee-geste[aria-expanded='true'] { color: var(--adm-bleu); }
   /* Les réglages s'alignent sur le picto du bloc, sous son nom. */
   .adm-rangee-reglages { padding: 2px 16px 16px 40px; }
-  /* Une colonne étroite (jusqu'à 1280 px) : l'adresse s'efface, « Mis en avant » devient un picto d'état, le nom garde la place. */
+  /* Dans une colonne étroite, « Mis en avant » devient un picto d'état. */
   @container edition (max-width: 559px) {
-    .adm-rangee-sous { display: none; }
     /* Le picto seul, sans l'étiquette citron derrière lui. */
     .adm-rangee-marque { padding: 0; background: none; }
     .adm-rangee-marque-mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -566,6 +608,8 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
     .adm-rangee-reglages { padding-inline: 12px; }
   }
 
+}
+@media (min-width: 1024px) {
   /* Les thèmes, au bureau : quatre par rangée dans une colonne large, des miniatures carrées, sans moitié vide (24 octobre 2026). */
   @container edition (min-width: 640px) {
     .adm-themes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -626,12 +670,11 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
   .adm-ordi-calque .adm-ordi-lieu { width: 100%; }
 }
 /* Une tablette en paysage a la mise en page du bureau, avec des cibles pour le doigt. */
-@media (min-width: 1024px) and (pointer: coarse) {
-  .adm-rangee-tete { min-height: 52px; }
-  .adm-rangee-poignee { width: 32px; height: 44px; }
-  .adm-rangee-geste { width: 40px; height: 40px; }
+@media (max-width: 1023.98px), (pointer: coarse) {
+  .adm-rangee-poignee, .adm-rangee-geste { width: 44px; height: 44px; }
+  .adm-filtre-blocs { min-height: 44px; }
 }
-@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .adm-rangee[data-neuf] { animation: none; }
   .adm-rangee, .adm-onglets > button, .adm-rangee-poignee, .adm-rangee-geste, .adm-lien, .adm-profil-photo, .adm-outil, .adm-coller-champ > input { transition: none; }
 }
@@ -939,6 +982,15 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 .adm-tableau-jours td { text-align: right; }
 .adm-repartition { padding: 14px 16px 12px; }
 .adm-repartition li { display: grid; grid-template-columns: 18px minmax(0, 1fr) 52px 40px; align-items: center; gap: 8px; min-height: 32px; }
+.adm-repartition [data-modifiable] li { position: relative; padding-right: 26px; }
+.adm-stats-modifier { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; color: #656560; }
+.adm-repartition li:has(.adm-stats-modifier:is(:hover, :focus-visible)) :is(.adm-repartition-nom, .adm-stats-modifier) { color: var(--adm-bleu); }
+@media (max-width: 1023.98px), (pointer: coarse) {
+  .adm-repartition [data-modifiable] li { min-height: 44px; }
+}
+@media (max-width: 390px) {
+  .adm-repartition [data-modifiable] li { grid-template-columns: 16px minmax(0, 1fr) 42px 32px; gap: 5px; padding-right: 22px; }
+}
 .adm-repartition-nom { position: relative; display: flex; min-width: 0; height: 32px; align-items: center; gap: 8px; padding-left: 10px; font-size: calc(14 * var(--adm-k)); }
 .adm-repartition-barre { position: absolute; inset: 0 auto 0 0; min-width: 4px; border-radius: 6px; background: var(--barre, var(--adm-bleu-pale)); }
 /* Un réseau a son logo dans sa couleur et sa barre dans une teinte claire de celle-ci (`COULEURS_SOURCES`) ; une provenance
@@ -1218,7 +1270,7 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
   .adm-profil-bio { font-size: clamp(13.5px, calc(9px + 0.32vw), 16px); }
   .adm-lien { font-size: clamp(13.5px, calc(9px + 0.32vw), 15.5px); }
   .adm-coller-champ > input { height: clamp(40px, calc(18px + 1.5vw), 52px); font-size: clamp(13.5px, calc(9px + 0.32vw), 16px); }
-  .adm-rangee-tete { min-height: clamp(44px, calc(16px + 1.75vw), 60px); padding: 0 clamp(8px, calc(0.5vw + 1px), 14px) 0 clamp(6px, calc(0.5vw - 1px), 12px); }
+  .adm-rangee-tete { min-height: clamp(56px, calc(26px + 2vw), 66px); padding: 0 clamp(8px, calc(0.5vw + 1px), 14px) 0 clamp(6px, calc(0.5vw - 1px), 12px); }
   .adm-rangee-bouton { gap: clamp(8px, calc(0.25vw + 4px), 12px); }
   .adm-rangee-nom { font-size: clamp(13.5px, calc(9px + 0.32vw), 16px); }
   .adm-rangee-sous, .adm-rangee-clics { font-size: clamp(12px, calc(8.5px + 0.25vw), 14px); }
@@ -1399,6 +1451,16 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 .adm-palette-fermer { display: grid; min-width: 44px; min-height: 44px; margin: -8px -8px -8px 0; place-items: center; border-radius: 8px; }
 .adm-palette-fermer:hover .adm-touche { color: var(--adm-encre); }
 .adm-palette-vide { padding: 24px 16px; text-align: center; font-size: 13.5px; color: #6b6b65; }
+.adm .adm-palette:focus-visible { outline: none; }
+.adm-palette-fond[data-clavier] { padding-block: 8px; }
+.adm-palette-fond[data-clavier] .adm-palette { max-height: 100%; }
+.adm-palette-tete { flex: none; }
+@media (max-width: 1023.98px), (pointer: coarse) {
+  .adm-palette-fond { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+  .adm-palette-champ { font-size: 16px; }
+  .adm-palette-item { min-height: 46px; font-size: calc(15 * var(--adm-k)); }
+  .adm-palette-item .adm-touche, .adm-palette-fermer .adm-touche { display: none; }
+}
 .adm-topbar-loupe { color: inherit; }
 /* Au bureau, ce que la barre latérale ouvre déjà ne se répète pas dans Réglages ; au téléphone, Réglages garde tout. */
 @media (min-width: 1024px) {

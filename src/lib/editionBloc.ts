@@ -136,6 +136,18 @@ export function relireBlocCommence(texte: string | null, ids: readonly string[],
   return { bloc: repris as unknown as Bloc, enBas: enBas === true, choisi: choisi === true, quand };
 }
 
+export type FiltreBlocs = 'tous' | 'liens' | 'regles' | 'masques';
+
+/** Un bloc peut avoir une règle et être masqué. Filtrer ne change jamais l'ordre de la page. */
+export function correspondAuFiltre(b: Bloc, filtre: FiltreBlocs): boolean {
+  switch (filtre) {
+    case 'tous': return true;
+    case 'liens': return b.type === 'lien';
+    case 'regles': return !!(b.debut || b.fin || b.creneau || b.cache?.length || b.audience?.sources.length || b.pays || b.acces);
+    case 'masques': return !b.public;
+  }
+}
+
 /** Insère un bloc à son rang final, sans changer l'ordre relatif des autres. */
 export function placerBloc(blocs: Bloc[], id: string, rang: number): Bloc[] {
   const i = blocs.findIndex(b => b.id === id);
