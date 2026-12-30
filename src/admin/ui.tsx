@@ -102,9 +102,9 @@ export function Groupe({ titre, apres, children }: { titre: string; apres?: Reac
  * se lit en gris entre les deux au bureau, sous le libellé au téléphone.
  * `avant` : ce qui précède le libellé (le logo d'un outil, dans Intégrations) ; la valeur reste alignée sur le libellé.
  */
-export function Ligne({ nom, valeur, avant, icone, children, className = '' }: { nom: ReactNode; valeur?: ReactNode; avant?: ReactNode; icone?: string; children?: ReactNode; className?: string }) {
+export function Ligne({ id, nom, valeur, avant, icone, children, className = '' }: { id?: string; nom: ReactNode; valeur?: ReactNode; avant?: ReactNode; icone?: string; children?: ReactNode; className?: string }) {
   return (
-    <div className={`adm-ligne ${children ? 'adm-ligne-controle' : ''} ${className}`}>
+    <div id={id} className={`adm-ligne ${children ? 'adm-ligne-controle' : ''} ${className}`}>
       {icone ? <IconeLigne nom={icone} /> : avant}
       <span className="adm-ligne-texte">
         <span className="adm-ligne-nom">{nom}</span>
@@ -124,10 +124,10 @@ export function IconeLigne({ nom }: { nom: string }) {
 }
 
 /** Une ligne à interrupteur : le libellé l'actionne aussi. */
-export function LigneBascule({ nom, valeur, actif, changer, disabled, icone }: { nom: string; valeur?: ReactNode; actif: boolean; changer: (v: boolean) => void; disabled?: boolean; icone?: string }) {
+export function LigneBascule({ id: ligne, nom, valeur, actif, changer, disabled, icone }: { id?: string; nom: string; valeur?: ReactNode; actif: boolean; changer: (v: boolean) => void; disabled?: boolean; icone?: string }) {
   const id = useId();
   return (
-    <Ligne className="adm-ligne-bascule" icone={icone} nom={<label htmlFor={id} className="cursor-pointer">{nom}</label>} valeur={valeur}>
+    <Ligne id={ligne} className="adm-ligne-bascule" icone={icone} nom={<label htmlFor={id} className="cursor-pointer">{nom}</label>} valeur={valeur}>
       <Bascule id={id} actif={actif} disabled={disabled} onClick={() => { vibrer(); changer(!actif); }} />
     </Ligne>
   );
@@ -148,7 +148,7 @@ export function LigneLien({ nom, valeur, avant: avantDonne, icone, apres, onClic
       {valeur && <span className="adm-ligne-valeur">{valeur}</span>}
     </span>
   );
-  if (!onClick) return <div className="adm-ligne" aria-current={courant || undefined}>{avant}{texte}{apres}</div>;
+  if (!onClick) return <div id={id} className="adm-ligne" aria-current={courant || undefined}>{avant}{texte}{apres}</div>;
   return (
     <button id={id} type="button" onClick={onClick} aria-label={label} disabled={disabled} aria-current={courant || undefined} className="adm-ligne adm-ligne-lien">
       {avant}{texte}{apres}

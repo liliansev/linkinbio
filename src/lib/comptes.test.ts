@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quand, statutCompte, trouve } from './comptes.ts';
+import { filtrerComptes, quand, statutCompte, trouve } from './comptes.ts';
 
 test('la dernière connexion en mots', () => {
   // Midi, pour qu'aucun fuseau ne change le jour.
@@ -29,4 +29,26 @@ test('la recherche, sans accents ni majuscules, mot par mot', () => {
   assert.equal(trouve('exemple hugo', 'hugo-podcast', 'hugo@exemple.fr'), true);
   assert.equal(trouve('hugo sarah', 'hugo-podcast', 'hugo@exemple.fr'), false);
   assert.equal(trouve('  ', 'tout'), true);
+});
+
+const exemple = [
+  { id: 'a', pseudo: 'art10', email: 'a@exemple.fr', statut: 'actif', plan: 'gratuit', vues: 1, cree: 2, connexion: null },
+  { id: 'b', pseudo: 'art2', pageDe: 'Léa', email: 'b@exemple.fr', statut: 'actif', plan: 'pro', vues: 3, cree: 1, connexion: 2 },
+  { id: 'c', pseudo: 'art3', email: 'c@exemple.fr', statut: 'suspendu', plan: 'pro', vues: 5, cree: 3, connexion: 1 },
+] as const;
+const alertes = [{ compte: 'b', statut: 'ouvert' }, { compte: 'c', statut: 'ouvert' }] as const;
+test('comptes : croiser le titulaire, le statut et l’offre, en distinguant suspension et signalement', () => {
+  assert.deepEqual(filtrerComptes([...exemple], [...alertes], 'LEA art', 'signale', 'pro', 'defaut'), [exemple[1]]);
+  assert.deepEqual(filtrerComptes([...exemple], [...alertes], '', 'actif', 'pro', 'defaut'), []);
+  assert.deepEqual(filtrerComptes([...exemple], [...alertes], '', 'suspendu', '', 'defaut'), [exemple[2]]);
+});
+
+test('comptes : trier sans perdre l’ordre d’origine, les comptes jamais ouverts en dernier', () => {
+  const comptes = [...exemple];
+  const ordre = (tri: Parameters<typeof filtrerComptes>[5]) => filtrerComptes(comptes, [], '', '', '', tri).map(c => c.id).join('');
+  assert.equal(ordre('vues'), 'cba');
+  assert.equal(ordre('connexion'), 'bca');
+  assert.equal(ordre('inscription'), 'cab');
+  assert.equal(ordre('nom'), 'bca');
+  assert.equal(ordre('defaut'), 'abc');
 });

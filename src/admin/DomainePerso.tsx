@@ -4,7 +4,7 @@ import { NOM_PUBLIC, cheminPage } from '../lib/types.ts';
 import type { EtatDomainePerso } from '../lib/domaines.ts';
 import { estRacine, nomChezLeRegistrar } from '../lib/domaines.ts';
 import { focusAuto } from '../lib/clavier';
-import { BoutonCopier, BoutonPrincipal, Champ, Groupe, Ligne, classeBouton, classeSaisie } from './ui.tsx';
+import { BoutonCopier, BoutonPrincipal, BoutonSecondaire, Champ, Groupe, Ligne, classeBouton, classeSaisie } from './ui.tsx';
 import { choix, useLangue } from '../accueil/langue.ts';
 
 /*
@@ -24,9 +24,11 @@ export function DomainePerso({ api, compte, surDomaine }: { api: ApiDomaine; com
   const [retrait, setRetrait] = useState(false);
 
   const poser = (d: EtatDomainePerso | null) => { setDomaine(d); surDomaine(d?.etat === 'actif' ? d.hote : ''); };
-  useEffect(() => {
-    api.lire().then(setDomaine, () => { setDomaine(null); setErreur(tr('Ton nom de domaine ne se charge pas. Réessaie dans un instant.', 'Your domain won’t load. Try again in a moment.')); });
-  }, [api]);
+  function charger() {
+    setErreur('');
+    api.lire().then(setDomaine, () => setErreur(tr('Domaine indisponible', 'Domain unavailable')));
+  }
+  useEffect(charger, [api]);
   // Le certificat arrive tout seul, en quelques minutes : l'écran le guette, sans qu'on ait à recliquer « Vérifier ».
   const enCertificat = domaine?.etat === 'certificat';
   useEffect(() => {
@@ -51,7 +53,16 @@ export function DomainePerso({ api, compte, surDomaine }: { api: ApiDomaine; com
     </p>
   );
 
-  if (domaine === undefined) return <>{intro}<Groupe titre={tr('Mon nom de domaine', 'My domain')}><Ligne nom={<span className="text-white/60">{tr('Chargement…', 'Loading…')}</span>} /></Groupe></>;
+  if (domaine === undefined) return (
+    <>
+      {intro}
+      <Groupe titre={tr('Mon nom de domaine', 'My domain')}>
+        {erreur
+          ? <Ligne nom={<span role="alert">{erreur}</span>}><BoutonSecondaire onClick={charger}>{tr('Réessayer', 'Retry')}</BoutonSecondaire></Ligne>
+          : <Ligne nom={<span role="status">{tr('Chargement…', 'Loading…')}</span>} />}
+      </Groupe>
+    </>
+  );
 
   if (!domaine) return (
     <>

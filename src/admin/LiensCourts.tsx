@@ -3,6 +3,7 @@ import type { ApiCourts, ComptePage, DomaineCourt, Langue } from '../lib/types.t
 import { sansSchema } from '../lib/types.ts';
 import type { LienCourt } from '../lib/courts.ts';
 import { adresseCourte, codeCourt } from '../lib/courts.ts';
+import { trouve } from '../lib/comptes.ts';
 import { appDe } from '../lib/ouvrirApp.ts';
 import { focusAuto } from '../lib/clavier';
 import { BoutonCopier, BoutonPrincipal, BoutonSecondaire, Champ, Feuille, Groupe, Ligne, classeBouton, classeSaisie } from './ui.tsx';
@@ -27,7 +28,8 @@ const versOu = (url: string) => { try { const u = new URL(url); return `${u.host
 
 export function LiensCourts({ api, compte, domaine }: { api?: ApiCourts; compte: ComptePage; domaine: DomaineCourt | '' }) {
   const [etat, setEtat] = useState<{ liens: LienCourt[]; max: number } | null>(null);
-  const [erreur, setErreur] = useState('');
+  const [erreur, setErreur] = useState(false);
+  const [recherche, setRecherche] = useState('');
   // `'neuf'` : un lien à créer ; un lien : celui qu'on modifie.
   const [ouvert, setOuvert] = useState<LienCourt | 'neuf' | null>(null);
   const langue = useLangue();
@@ -35,35 +37,55 @@ export function LiensCourts({ api, compte, domaine }: { api?: ApiCourts; compte:
   const voirOffres = useVoirOffres();
 
   function charger() {
+    setErreur(false);
     if (!api) { setEtat({ liens: [], max: 0 }); return; }
-    api.lister().then(setEtat, () => { setEtat({ liens: [], max: 0 }); setErreur(tr('Tes liens courts ne se chargent pas. Réessaie dans un instant.', 'Your short links won’t load. Try again in a moment.')); });
+    api.lister().then(setEtat, () => { setEtat(null); setErreur(true); });
   }
   useEffect(charger, [api]);
 
   const plein = !!etat && etat.liens.length >= etat.max;
   const base = sansSchema(adresseCourte(compte, '', domaine));
+  const resultats = etat?.liens.filter(l => trouve(recherche, l.titre, base + l.code, l.url)) ?? [];
+  const chercher = tr('Titre, lien court ou destination', 'Title, short link or destination');
+  const creer = <BoutonPrincipal onClick={() => setOuvert('neuf')} aria-haspopup="dialog" disabled={!api || !etat}>{tr('Créer un lien court', 'Create a short link')}</BoutonPrincipal>;
 
   return (
     <>
+      {etat && etat.liens.length > 0 && (
+        <div className="flex flex-col gap-3">
+          {!plein && <div>{creer}</div>}
+          {(etat.liens.length > 1 || recherche) && (
+            <input type="search" className={classeSaisie} value={recherche} placeholder={chercher} aria-label={chercher}
+              autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={e => setRecherche(e.target.value)} />
+          )}
+        </div>
+      )}
       <Groupe titre={tr('Mes liens courts', 'My short links')} apres={etat && etat.max > 0 ? <span className="text-[13px] tabular-nums text-white/60">{etat.liens.length} / {etat.max}</span> : undefined}>
-        {etat === null
+        {erreur ? (
+          <Ligne nom={<span role="alert">{tr('Liens courts indisponibles', 'Short links unavailable')}</span>}>
+            <BoutonSecondaire onClick={charger}>{tr('Réessayer', 'Retry')}</BoutonSecondaire>
+          </Ligne>
+        ) : etat === null
           ? <Ligne nom={<span className="text-white/60">{tr('Chargement…', 'Loading…')}</span>} />
           : etat.liens.length === 0
             ? <Ligne nom={tr('Aucun lien court pour l’instant', 'No short links yet')} valeur={tr('Crée le premier : il est prêt à partager tout de suite.', 'Create the first one: it’s ready to share right away.')} />
-            : etat.liens.map(l => {
-              const adresse = adresseCourte(compte, l.code, domaine);
-              return (
-                <Ligne key={l.id} nom={l.titre || <span translate="no">{sansSchema(adresse)}</span>}
-                  valeur={<>{l.titre && <span translate="no" className="block truncate">{sansSchema(adresse)}</span>}<span className="block truncate" title={l.url}><span className="tabular-nums">{clics(l, langue)}</span> · <span translate="no">{versOu(l.url)}</span></span></>}>
-                  <span className="flex shrink-0 items-center gap-1">
-                    <BoutonCopier compact texte={adresse} label={tr(`Copier ${sansSchema(adresse)}`, `Copy ${sansSchema(adresse)}`)} />
-                    <BoutonSecondaire onClick={() => setOuvert(l)} aria-haspopup="dialog" aria-label={tr(`Modifier le lien court ${l.code}`, `Edit the short link ${l.code}`)}>{tr('Modifier', 'Edit')}</BoutonSecondaire>
-                  </span>
+            : !resultats.length
+              ? <Ligne nom={<span role="status">{tr('Aucun lien trouvé', 'No links found')}</span>}>
+                  <BoutonSecondaire onClick={() => setRecherche('')}>{tr('Tout voir', 'Show all')}</BoutonSecondaire>
                 </Ligne>
-              );
-            })}
+              : resultats.map(l => {
+                const adresse = adresseCourte(compte, l.code, domaine);
+                return (
+                  <Ligne key={l.id} nom={l.titre || <span translate="no">{sansSchema(adresse)}</span>}
+                    valeur={<>{l.titre && <span translate="no" className="block truncate">{sansSchema(adresse)}</span>}<span className="block truncate" title={l.url}><span className="tabular-nums">{clics(l, langue)}</span> · <span translate="no">{versOu(l.url)}</span></span></>}>
+                    <span className="flex shrink-0 items-center gap-1">
+                      <BoutonCopier compact texte={adresse} label={tr(`Copier ${sansSchema(adresse)}`, `Copy ${sansSchema(adresse)}`)} />
+                      <BoutonSecondaire onClick={() => setOuvert(l)} aria-haspopup="dialog" aria-label={tr(`Modifier le lien court ${l.code}`, `Edit the short link ${l.code}`)}>{tr('Modifier', 'Edit')}</BoutonSecondaire>
+                    </span>
+                  </Ligne>
+                );
+              })}
       </Groupe>
-      {erreur && <p role="alert" className="-mt-3 text-[13.5px] text-red-300">{erreur}</p>}
 
       {plein && etat.max > 0
         ? (
@@ -72,12 +94,12 @@ export function LiensCourts({ api, compte, domaine }: { api?: ApiCourts; compte:
             {voirOffres && etat.max < 500 && <BoutonPrincipal onClick={() => voirOffres()} aria-haspopup="dialog">{tr('Voir les offres', 'See plans')}</BoutonPrincipal>}
           </div>
         )
-        : <div><BoutonPrincipal onClick={() => setOuvert('neuf')} aria-haspopup="dialog" disabled={!api || !etat}>{tr('Créer un lien court', 'Create a short link')}</BoutonPrincipal></div>}
+        : etat?.liens.length === 0 && <div>{creer}</div>}
 
       <Feuille petite ouverte={!!ouvert} onFermer={() => setOuvert(null)} titre={ouvert === 'neuf' ? tr('Nouveau lien court', 'New short link') : tr('Modifier le lien court', 'Edit short link')}>
         {fermer => ouvert && api && (
           <Editeur api={api} lien={ouvert === 'neuf' ? null : ouvert} base={base} fermer={() => fermer()}
-            apres={() => { charger(); fermer(); }} />
+            apres={() => { setRecherche(''); charger(); fermer(); }} />
         )}
       </Feuille>
     </>

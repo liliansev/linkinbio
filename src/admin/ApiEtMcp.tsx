@@ -32,15 +32,16 @@ const commandeClaude = (cle: string) => `claude mcp add --transport http hopla $
 export function ApiEtMcp({ api }: { api?: ApiCles }) {
   const permis = usePermis('api');
   const [cles, setCles] = useState<CleApi[] | null>(null);
-  const [erreur, setErreur] = useState('');
+  const [erreur, setErreur] = useState(false);
   const [creation, setCreation] = useState(false);
   const [aRevoquer, setARevoquer] = useState<CleApi | null>(null);
   const langue = useLangue();
   const tr = choix(langue);
 
   function charger() {
+    setErreur(false);
     if (!api) { setCles([]); return; }
-    api.lister().then(setCles, () => { setCles([]); setErreur(tr('Tes clés ne se chargent pas. Réessaie dans un instant.', 'Your keys won’t load. Try again in a moment.')); });
+    api.lister().then(setCles, () => { setCles(null); setErreur(true); });
   }
   useEffect(charger, [api]);
 
@@ -57,7 +58,11 @@ export function ApiEtMcp({ api }: { api?: ApiCles }) {
       </Groupe>
 
       <Groupe titre={tr('Mes clés', 'My keys')} apres={permis ? undefined : <Etiquette fonction="api" />}>
-        {cles === null
+        {erreur ? (
+          <Ligne nom={<span role="alert">{tr('Clés indisponibles', 'Keys unavailable')}</span>}>
+            <BoutonSecondaire onClick={charger}>{tr('Réessayer', 'Retry')}</BoutonSecondaire>
+          </Ligne>
+        ) : cles === null
           ? <Ligne nom={<span className="text-white/60">{tr('Chargement…', 'Loading…')}</span>} />
           : cles.length === 0
             ? <Ligne nom={tr('Aucune clé pour l’instant', 'No keys yet')} valeur={permis ? tr('Crée-en une pour brancher ton agent IA.', 'Create one to connect your AI agent.') : undefined} />
@@ -67,10 +72,9 @@ export function ApiEtMcp({ api }: { api?: ApiCles }) {
               </Ligne>
             ))}
       </Groupe>
-      {erreur && <p role="alert" className="-mt-3 text-[13.5px] text-red-300">{erreur}</p>}
 
       {permis
-        ? <div><BoutonPrincipal onClick={() => setCreation(true)} aria-haspopup="dialog" disabled={!api}>{tr('Créer une clé', 'Create a key')}</BoutonPrincipal></div>
+        ? <div><BoutonPrincipal onClick={() => setCreation(true)} aria-haspopup="dialog" disabled={!api || !cles}>{tr('Créer une clé', 'Create a key')}</BoutonPrincipal></div>
         : <Reserve phrase={tr('L’API et le serveur MCP viennent avec Hopla Pro.', 'The API and the MCP server come with Hopla Pro.')} fonction="api" />}
 
       <Feuille petite ouverte={creation} onFermer={() => { setCreation(false); charger(); }} titre={tr('Nouvelle clé', 'New key')}>

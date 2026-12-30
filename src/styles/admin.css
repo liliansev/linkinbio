@@ -1462,9 +1462,8 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
   .adm-palette-item .adm-touche, .adm-palette-fermer .adm-touche { display: none; }
 }
 .adm-topbar-loupe { color: inherit; }
-/* Au bureau, ce que la barre latérale ouvre déjà ne se répète pas dans Réglages ; au téléphone, Réglages garde tout. */
-@media (min-width: 1024px) {
-  .adm-reglages :is(.adm-hors-bureau, #reglage-courts, #reglage-qr, #reglage-domaine, #reglage-api) { display: none; }
+/* À la souris seulement, les boutons des lignes peuvent être plus compacts. */
+@media (min-width: 1024px) and (pointer: fine) {
   /* Une seule hauteur de rangée, 48 px, bouton ou segment compris. */
   .adm-reglages .adm-ligne :is(.adm-button-outline, [role='radiogroup'], [role='tablist']) { min-height: 34px; }
   .adm-reglages .adm-ligne [role='radiogroup'] > *, .adm-reglages .adm-ligne [role='tablist'] > * { min-height: 28px; padding-block: 2px; }
@@ -1495,3 +1494,80 @@ body:has(.adm-feuille) .adm-toast { top: calc(12px + env(safe-area-inset-top)); 
 .adm-reglages .adm-ligne { min-height: 60px; padding-block: 10px; }
 .adm-reglages .adm-ligne-nom { font-weight: 500; }
 @media (max-width: 359px) { .adm-reglages .adm-ligne-icone { display: none; } }
+
+
+/* Réglages : la rubrique reste à portée quand la page porte plusieurs profils. */
+.adm-onglet:has(.adm-preferences, .adm-comptes, .adm-outils) > .adm-page-heading { margin-bottom: 12px; }
+.adm-preferences, .adm-outils { gap: 20px; }
+.adm-rubriques { position: sticky; top: calc(65px + env(safe-area-inset-top)); z-index: 8; padding-block: 4px; background: var(--adm-fond); }
+.adm-rubriques > [role=radiogroup] { border-radius: 0; border-bottom: 1px solid var(--adm-trait); padding: 0; background: transparent; gap: 20px; }
+.adm-rubriques [role=radio] { flex: none; min-height: 44px; padding: 0; border-radius: 0; background: none; color: #55554f; font-size: calc(14 * var(--adm-k)); }
+.adm-rubriques [role=radio][aria-checked=true] { color: var(--adm-bleu); box-shadow: inset 0 -2px var(--adm-bleu); font-weight: 600; }
+.adm-identite { display: flex; align-items: center; padding-inline: 2px; gap: 4px; font-size: calc(16 * var(--adm-k)); letter-spacing: -0.015em; }
+.adm-identite > img { margin-right: 8px; }
+.adm-identite strong { font-weight: 600; }
+.adm-identite button:not(#reglage-pages) { color: var(--adm-bleu); }
+.adm-preferences .adm-ligne { scroll-margin-block: 124px 86px; }
+.adm-preferences .adm-ligne:focus-within { background: var(--adm-bleu-voile); }
+.adm-reglages .adm-ligne-nom { overflow-wrap: anywhere; }
+.adm-preferences #reglage-langue [role=radio] { min-height: 44px; }
+@media (max-width: 359px) {
+  .adm-rubriques > [role=radiogroup] { gap: 14px; }
+  .adm-preferences #reglage-langue [role=radio] { padding-inline: 7px; }
+}
+@media (min-width: 1024px) {
+  .adm-rubriques { top: 57px; padding-top: 0; margin-top: -20px; }
+  .adm-rubriques > [role=radiogroup] { gap: 26px; }
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  .adm-preferences #reglage-langue [role=radio] { min-height: 30px; }
+  .adm-preferences > section .adm-ligne { min-height: 52px; }
+  .adm-rubriques [role=radio]:hover { color: var(--adm-bleu); }
+}
+
+.adm-connecte { display: inline-flex; align-items: center; gap: 4px; color: #3c4a33; background: #e7edde; font-size: calc(12 * var(--adm-k)); font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+@media (max-width: 379px) {
+  .adm-outils .adm-ligne { padding-inline: 10px; gap: 8px; }
+}
+
+/* Comptes : les filtres et la liste s'adaptent à l'espace laissé par la fiche ouverte. */
+.adm-comptes { container-type: inline-size; }
+.adm-onglet-court { display: none; }
+.adm-filtres-comptes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adm-filtres-comptes select {
+  min-height: 44px; min-width: 0; padding-inline: 8px; background: #fff; color: var(--adm-encre);
+  font-size: 16px; border: 1px solid var(--adm-trait); border-radius: 10px; cursor: pointer;
+}
+.adm-filtres-comptes select:has(option:not(:first-child):checked) { color: var(--adm-bleu); border-color: var(--adm-bleu); }
+.adm-resultats-comptes { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; color: #55554f; }
+.adm-resultats-comptes button { color: var(--adm-bleu); }
+.adm-liste-comptes { border: 1px solid #e3e3df; border-radius: 12px; background: #fff; }
+.adm-liste-comptes > li { padding: 10px 8px 10px 12px; gap: 8px; }
+.adm-liste-comptes > li[data-choisi] { background: var(--adm-bleu-pale); }
+.adm-liste-comptes > li:first-child { border-top-left-radius: 11px; border-top-right-radius: 11px; }
+.adm-liste-comptes > li:last-child { border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }
+@media (min-width: 1024px) and (pointer: fine) {
+  .adm-filtres-comptes select { font-size: 13.5px; min-height: 36px; border-radius: 8px; }
+}
+@media (pointer: coarse) { .adm-comptes .adm-points { width: 44px; height: 44px; } }
+@container (max-width: 680px) {
+  .adm-comptes-barre { height: auto; flex-direction: column; border: none; gap: 10px; }
+  .adm-comptes-barre > :last-child { min-width: 0; flex: auto; }
+  .adm-comptes-barre .adm-comptes-onglets { border-bottom: 1px solid var(--adm-trait); gap: 16px; }
+  .adm-comptes-onglets > button { min-height: 44px; }
+  .adm-onglet-long { display: none; }
+  .adm-onglet-court { display: inline; }
+  .adm-tableau { display: none; }
+  .adm-liste-comptes { display: block; }
+  .adm-filtres-comptes { display: grid; grid-template-columns: 1fr 0.9fr 1.2fr; row-gap: 4px; }
+  .adm-resultats-comptes { grid-column: 1/-1; margin: 0; }
+}
+@container (max-width: 356px) {
+  .adm-comptes-barre .adm-comptes-onglets { gap: 10px; }
+  .adm-comptes-onglets > button { font-size: 13px; gap: 4px; }
+  .adm-liste-comptes .adm-pastille { display: none; }
+  .adm-filtres-comptes select { padding-inline: 4px; }
+  .adm-filtres-comptes { grid-template-columns: 1fr 1fr; row-gap: 8px; }
+  .adm-filtres-comptes select:last-of-type { grid-column: 1/-1; }
+  .adm-comptes-barre .adm-recherche > input { padding-right: 4px; }
+}

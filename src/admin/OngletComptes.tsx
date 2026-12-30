@@ -4,9 +4,9 @@ import type { ApiComptes, CompteResume, Reservation, SignalementResume } from '.
 import { nomMotif } from '../lib/legal.ts';
 import { NOM_PUBLIC, cheminPage, sansSchema, urlPage } from '../lib/types.ts';
 import type { Abonnement, DureeOfferte, EtatOffre, PlanPayant } from '../lib/abonnement.ts';
-import { DUREES_OFFERTES, ESSAI_CARTE_JOURS, OFFRES, effetOffert, estResilie, finOfferte, montant, offerteAuDessus, offresAOffrir, rang } from '../lib/abonnement.ts';
-import type { StatutCompte } from '../lib/comptes.ts';
-import { NOMS_STATUTS, quand, statutCompte, trouve } from '../lib/comptes.ts';
+import { DUREES_OFFERTES, ESSAI_CARTE_JOURS, OFFRES, PLANS, effetOffert, estResilie, finOfferte, montant, offerteAuDessus, offresAOffrir, rang } from '../lib/abonnement.ts';
+import type { StatutCompte, TriComptes } from '../lib/comptes.ts';
+import { NOMS_STATUTS, TRIS_COMPTES, filtrerComptes, quand, statutCompte, trouve } from '../lib/comptes.ts';
 import { Icone } from '../components/Icone.tsx';
 import type { ElementMenu } from './ui.tsx';
 import { ActionEntete, BoutonSecondaire, Champ, Feuille, Groupe, Ligne, Menu, PanneauDetail, Segments, SousPage, classeBadge, classeBouton, classeSaisie, useGrandEcran } from './ui.tsx';
@@ -71,8 +71,13 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
   const [comptes, setComptes] = useState<CompteResume[] | null>(null);
   const [attente, setAttente] = useState<Reservation[] | null>(null);
   const [signalements, setSignalements] = useState<SignalementResume[] | null>(null);
-  const [erreur, setErreur] = useState('');
-  const [recherche, setRecherche] = useState('');
+  const [erreurs, setErreurs] = useState<Partial<Record<Vue, string>>>({});
+  const [statutFiltre, setStatutFiltre] = useState<StatutCompte | ''>('');
+  const [plan, setPlan] = useState<CompteResume['plan'] | ''>('');
+  const [tri, setTri] = useState<TriComptes>('defaut');
+  const [recherches, setRecherches] = useState<Record<Vue, string>>({ comptes: '', attente: '', signalements: '' });
+  const recherche = recherches[vue];
+  const setRecherche = (texte: string) => setRecherches(r => ({ ...r, [vue]: texte }));
   const [message, setMessage] = useState<Message | null>(null);
   const [inviter, setInviter] = useState(false);
   const [decision, setDecision] = useState<Decision | null>(null);
@@ -83,10 +88,16 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
   const id = useId();
   const grand = useGrandEcran();
 
-  const chargerComptes = useCallback(() => api.lister().then(setComptes).catch(() => setErreur('La liste ne s’est pas chargée. Recharge la page.')), [api]);
-  const chargerAttente = useCallback(() => api.attente().then(setAttente).catch(() => setAttente([])), [api]);
-  const chargerSignalements = useCallback(() => api.signalements().then(setSignalements).catch(() => setSignalements([])), [api]);
-  const toutRecharger = useCallback(() => Promise.all([chargerComptes(), chargerAttente(), chargerSignalements()]), [chargerComptes, chargerAttente, chargerSignalements]);
+  // Une liste indisponible ne doit jamais se confondre avec une liste vide.
+  const toutRecharger = useCallback(async () => {
+    setErreurs({});
+    const echec = (vue: Vue, texte: string) => setErreurs(e => ({ ...e, [vue]: texte }));
+    await Promise.all([
+      api.lister().then(setComptes).catch(() => echec('comptes', 'Impossible de charger les comptes.')),
+      api.attente().then(setAttente).catch(() => echec('attente', 'Impossible de charger la liste d’attente.')),
+      api.signalements().then(setSignalements).catch(() => echec('signalements', 'Impossible de charger les signalements.')),
+    ]);
+  }, [api]);
   useEffect(() => { void toutRecharger(); }, [toutRecharger]);
 
   /** Un geste sur un compte ou une réservation : son résultat s'affiche en haut, puis tout se relit. */
@@ -101,6 +112,7 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
 
   // Revenir de la fiche rend le focus au compte qui l'a ouverte, dans le tableau ou dans la liste (celui qu'on voit).
   const ouvreur = useRef('');
+  const fermerPourFiltrer = () => { ouvreur.current = ''; setFiche(null); };
   const ouvrirFiche = (c: CompteResume) => { ouvreur.current = c.id; setMessage(null); setFiche(c.id); if (!grand) scrollTo({ top: 0 }); };
   const fermerFiche = () => { setFiche(null); setMessage(null); };
   useEffect(() => {
@@ -208,10 +220,14 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
   // Toute la rangée ouvre la fiche, sauf ses boutons (le nom, « … ») qui font leur propre geste.
   const surRangee = (c: CompteResume) => (e: MouseEvent) => { if (!(e.target as Element).closest('button, a, [role=menu]')) ouvrirFiche(c); };
 
-  const comptesVus = (comptes ?? []).filter(c => trouve(recherche, c.pseudo, c.email));
+  const comptesVus = filtrerComptes(comptes ?? [], signalements ?? [], recherche, statutFiltre, plan, tri);
+  const filtres = !!(recherche.trim() || statutFiltre || plan || tri !== 'defaut');
+  const erreur = erreurs[vue] || (vue === 'comptes' && erreurs.signalements);
+  const charge = vue === 'comptes' ? comptes && signalements : vue === 'attente' ? attente : signalements;
+  const champ = vue === 'signalements' ? 'Pseudo ou motif' : 'Pseudo ou e-mail';
   const attenteVue = (attente ?? []).filter(r => trouve(recherche, r.pseudo, r.email));
   const signalementsVus = (signalements ?? []).filter(s => trouve(recherche, s.pseudo, nomMotif(s.motif)));
-  const rien = (quoi: string) => <p className="py-6 text-[14px] text-white/60">{recherche.trim() ? `Aucun ${quoi} ne correspond à « ${recherche.trim()} ».` : ''}</p>;
+  const rien = (quoi: string) => <p role="status" className="py-6 text-[14px] text-white/60">Aucun {quoi} ne correspond à ces critères.</p>;
 
   return (
     <div className="adm-comptes flex flex-col gap-4 lg:gap-0">
@@ -233,7 +249,7 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
               {onglets.map(o => (
                 <button key={o.id} type="button" role="tab" id={`${id}-${o.id}`} aria-selected={vue === o.id} aria-controls={`${id}-panneau`} tabIndex={vue === o.id ? 0 : -1}
                   aria-label={o.alerte ? `${o.nom}, ${o.compte} à traiter` : undefined} onClick={() => { if (o.id !== vue) { setVue(o.id); setMessage(null); } }}>
-                  {o.court ? <><span className="max-sm:hidden">{o.nom}</span><span className="sm:hidden">{o.court}</span></> : o.nom}
+                  {o.court ? <><span className="adm-onglet-long">{o.nom}</span><span className="adm-onglet-court">{o.court}</span></> : o.nom}
                   {o.compte !== null && <span className="adm-compteur" data-alerte={o.alerte || undefined} aria-hidden={o.alerte || undefined}>{o.compte}</span>}
                 </button>
               ))}
@@ -241,7 +257,7 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
             <div className="flex items-center gap-2">
               <label className="adm-recherche">
                 <Icone nom="ui-recherche" taille={15} />
-                <input type="search" value={recherche} onChange={e => setRecherche(e.target.value)} aria-label="Chercher un compte" placeholder="Pseudo ou e-mail" autoComplete="off" spellCheck={false} />
+                <input type="search" value={recherche} onChange={e => { setRecherche(e.target.value); fermerPourFiltrer(); }} aria-label={champ} placeholder="Rechercher" autoComplete="off" spellCheck={false} />
               </label>
               {boutonInviter('lg:hidden')}
             </div>
@@ -250,11 +266,34 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
           <div id={`${id}-panneau`} role="tabpanel" aria-labelledby={`${id}-${vue}`} className="adm-comptes-contenu flex flex-col gap-4">
             {message && !cote && <Bandeau message={message} fermer={() => setMessage(null)} />}
 
-            {vue === 'comptes' && (
+            {erreur ? (
+              <div role="alert" className="adm-bandeau" data-erreur="">
+                <span className="flex-1">{erreur}</span><BoutonSecondaire onClick={toutRecharger}>Réessayer</BoutonSecondaire>
+              </div>
+            ) : !charge && <p role="status" className="py-6 text-[14px] text-white/60">Chargement…</p>}
+
+            {vue === 'comptes' && !erreur && charge && (
               <>
                 <OffresCreem api={api} />
-                {erreur && <p className="text-[14px] text-red-300" role="alert">{erreur}</p>}
-                {!comptes && !erreur && <p className="py-6 text-[14px] text-white/60">Chargement…</p>}
+                <div className="adm-filtres-comptes">
+                  <select aria-label="Filtrer par statut" value={statutFiltre} onChange={e => { setStatutFiltre(e.target.value as StatutCompte | ''); fermerPourFiltrer(); }}>
+                    <option value="">Statut</option>
+                    {Object.entries(NOMS_STATUTS).map(([v, nom]) => <option value={v} key={v}>{nom}</option>)}
+                  </select>
+                  <select aria-label="Filtrer par offre" value={plan} onChange={e => { setPlan(e.target.value as CompteResume['plan'] | ''); fermerPourFiltrer(); }}>
+                    <option value="">Offre</option>
+                    {PLANS.map(p => <option key={p} value={p}>{OFFRES[p].nom}</option>)}
+                  </select>
+                  <select aria-label="Trier les comptes" value={tri} onChange={e => setTri(e.target.value as TriComptes)}>
+                    {Object.entries(TRIS_COMPTES).map(([v, nom]) => <option value={v} key={v}>{nom}</option>)}
+                  </select>
+                  {filtres && (
+                    <div className="adm-resultats-comptes">
+                      <span role="status">{nombre(comptesVus.length)} sur {nombre(comptes?.length ?? 0)}</span>
+                      <button type="button" className={classeBouton.discret} onClick={() => { setPlan(''); setStatutFiltre(''); setTri('defaut'); setRecherche(''); }}>Réinitialiser</button>
+                    </div>
+                  )}
+                </div>
                 {comptes && (comptesVus.length === 0 ? rien('compte') : (
                   <>
                     <table className="adm-tableau hidden lg:table">
@@ -310,8 +349,8 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
                           </>
                         );
                         return (
-                          <li key={c.id}>
-                            {c.principal ? corps : <button type="button" data-fiche={c.id} onClick={() => ouvrirFiche(c)} className="adm-compte-ouvrir">{corps}</button>}
+                          <li key={c.id} data-choisi={cote && c.id === fiche ? '' : undefined}>
+                            {c.principal ? corps : <button type="button" data-fiche={c.id} onClick={() => ouvrirFiche(c)} className="adm-compte-ouvrir" aria-current={cote && c.id === fiche ? 'true' : undefined}>{corps}</button>}
                             {!c.principal && <MenuGestes nom={c.pseudo} elements={menuDe(gestesDe(c))} />}
                           </li>
                         );
@@ -322,7 +361,7 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
               </>
             )}
 
-            {vue === 'attente' && attente && (
+            {vue === 'attente' && !erreur && attente && (
               attente.length === 0 ? <p className="py-6 text-[14px] text-white/60">Les noms réservés depuis {NOM_PUBLIC} arrivent ici, dans l’ordre d’arrivée.</p>
               : attenteVue.length === 0 ? rien('nom')
               : (
@@ -359,7 +398,7 @@ export function OngletComptes({ api, avatar }: { api: ApiComptes; avatar?: strin
               )
             )}
 
-            {vue === 'signalements' && signalements && (
+            {vue === 'signalements' && !erreur && signalements && (
               <Signalements liste={signalementsVus} vide={signalements.length === 0} recherche={recherche} decider={setDecision} api={api} agir={agir} />
             )}
           </div>

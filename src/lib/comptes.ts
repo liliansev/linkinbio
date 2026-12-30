@@ -37,3 +37,26 @@ export function trouve(recherche: string, ...textes: string[]): boolean {
   const dans = plat(textes.join(' '));
   return mots.every(m => dans.includes(m));
 }
+
+export const TRIS_COMPTES = {
+  defaut: 'Tri', vues: 'Vues 30 j', connexion: 'Connexion', inscription: 'Inscription', nom: 'Nom A-Z',
+};
+export type TriComptes = keyof typeof TRIS_COMPTES;
+type LigneCompte = Pick<CompteResume, 'id' | 'statut' | 'plan' | 'pseudo' | 'email' | 'pageDe' | 'connexion' | 'cree' | 'vues'>;
+
+/** Les filtres portent sur l'offre actuelle et le statut affiché. Le tri ne modifie jamais la liste du serveur. */
+export function filtrerComptes<T extends LigneCompte>(
+  comptes: T[], signalements: Pick<SignalementResume, 'compte' | 'statut'>[],
+  recherche: string, statut: StatutCompte | '', offre: CompteResume['plan'] | '', tri: TriComptes,
+): T[] {
+  const retenus = comptes.filter(c =>
+    (!offre || c.plan === offre) && (!statut || statutCompte(c, signalements) === statut) &&
+    (!recherche || trouve(recherche, c.pseudo, c.email, c.pageDe ?? '')));
+  switch (tri) {
+    case 'vues': return retenus.sort((a, b) => b.vues - a.vues);
+    case 'connexion': return retenus.sort((a, b) => (b.connexion ?? 0) - (a.connexion ?? 0));
+    case 'inscription': return retenus.sort((a, b) => b.cree - a.cree);
+    case 'nom': return retenus.sort((a, b) => a.pseudo.localeCompare(b.pseudo, 'fr', { numeric: true }));
+    default: return retenus;
+  }
+}

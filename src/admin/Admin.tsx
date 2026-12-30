@@ -870,11 +870,12 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
   };
   const titre = onglets.find(o => o.id === onglet)!.nom;
   const surReglage = (q: SousReglage) => onglet === 'reglages' && sousReglage === q;
+  const pages = api.pages && initial.pages && (initial.pages.length > 1 || (initial.pagesMax ?? 1) > 1) ? { liste: initial.pages, max: initial.pagesMax ?? 1, api: api.pages } : undefined;
   const sousMenus: { nom: string; elements: { id: string; nom: string; icone: string; courant: boolean; faire: () => void }[] }[] = [
     { nom: l('Partager', 'Share'), elements: [
       ...(api.courts ? [{ id: 'courts', nom: l('Liens courts', 'Short links'), icone: 'nav-courts', courant: surReglage('courts'), faire: () => versReglage('courts') }] : []),
       { id: 'qr', nom: 'QR code', icone: 'nav-qr', courant: surReglage('qr'), faire: () => versReglage('qr') },
-      ...(initial.domaines && api.domaine ? [{ id: 'domaine', nom: l('Nom de domaine', 'Domain'), icone: 'nav-domaine', courant: surReglage('domaine'), faire: () => versReglage('domaine') }] : []),
+      ...(initial.domaines && api.domaine ? [{ id: 'domaine', nom: l('Domaine personnalisé', 'Custom domain'), icone: 'nav-domaine', courant: surReglage('domaine'), faire: () => versReglage('domaine') }] : []),
     ] },
     { nom: l('Compte', 'Account'), elements: [
       ...(peutAcheter ? [{ id: 'abonnement', nom: l('Abonnement', 'Subscription'), icone: 'nav-abonnement', courant: surReglage('abonnement'), faire: () => versReglage('abonnement') }] : []),
@@ -895,8 +896,16 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
     ...onglets.map(o => ({ id: `aller-${o.id}`, nom: o.nom, icone: o.icone, groupe: gAller, faire: () => { if (o.id !== onglet) choisirOnglet(o.id); } })),
     ...sousMenus.flatMap(g => g.elements.filter(e => e.id !== 'comptes').map(e => ({ id: `sous-${e.id}`, nom: e.nom, icone: e.icone, groupe: g.nom, faire: e.faire }))),
     ...(importer ? [{ id: 'importer', nom: l('Importer ma page', 'Import my page'), icone: 'nav-importer', groupe: gReglages, mots: 'Linktree Beacons Bento', faire: () => versReglage('importer') }] : []),
-    { id: 'seo', nom: l('Référencement', 'SEO'), icone: 'nav-seo', groupe: gReglages, mots: 'Google', faire: () => versReglage('apercu') },
-    { id: 'redirection', nom: l('Redirection', 'Redirect'), icone: 'nav-redirection', groupe: gReglages, faire: () => versReglage('redirection') },
+    ...(pages ? [{ id: 'pages', nom: l('Mes pages', 'My pages'), icone: 'nav-pages', groupe: gReglages, mots: 'ajouter créer nouvelle add create switch changer', recherche: true, faire: () => versReglage('pages') }] : []),
+    ...(!compte.domaine ? [{ id: 'adresse', nom: l('Domaine de partage', 'Sharing domain'), icone: 'nav-domaine', groupe: gReglages, mots: 'adresse hpla', recherche: true, faire: () => versReglage('adresse') }] : []),
+    { id: 'langue', nom: 'Langue · Language', icone: 'nav-langue', groupe: gReglages, mots: 'français english anglais french', recherche: true, faire: () => versReglage('langue') },
+    { id: 'apps', nom: l('Ouvrir les liens dans leurs apps', 'Open links in their apps'), icone: 'nav-apps', groupe: gReglages, mots: 'instagram youtube spotify applications', recherche: true, faire: () => versReglage('apps') },
+    { id: 'utm', nom: l('Suivi UTM', 'UTM tracking'), icone: 'nav-utm', groupe: gReglages, mots: 'tracking utm_source', recherche: true, faire: () => versReglage('utm') },
+    { id: 'partage', nom: l('Bouton Partager sur ma page', 'Share button on my page'), icone: 'nav-partager', groupe: gReglages, recherche: true, faire: () => versReglage('partage') },
+    { id: 'resume', nom: l('Résumé du lundi', 'Monday digest'), icone: 'nav-resume', groupe: gReglages, mots: 'stats statistiques e-mail email hebdomadaire notifications weekly analytics', recherche: true, faire: () => versReglage('resume') },
+    ...(api.urlExport ? [{ id: 'donnees', nom: l('Mes données', 'My data'), icone: 'nav-donnees', groupe: gReglages, mots: 'télécharger export download', recherche: true, faire: () => versReglage('donnees') }] : []),
+    { id: 'seo', nom: l('Référencement', 'SEO'), icone: 'nav-seo', groupe: gReglages, mots: 'Google SEO aperçu description', faire: () => versReglage('apercu') },
+    { id: 'redirection', nom: l('Redirection', 'Redirect'), icone: 'nav-redirection', groupe: gReglages, faire: () => !droits.redirection && peutAcheter ? ouvrirOffres('redirection') : versReglage('redirection') },
     ...(peutAcheter ? [{ id: 'offres', nom: l('Voir les offres', 'See plans'), icone: 'nav-offre', groupe: gCompte, mots: 'Starter Pro Premium', faire: () => ouvrirOffres() }] : []),
     // Les blocs de la page se trouvent aussi par leur nom ou leur adresse : Entrée ouvre leur rangée dans Ma page.
     ...plan.map(b => ({ id: `bloc-${b.id}`, nom: nomBloc(b, reglages.langue), icone: iconeBloc(b), groupe: l('Blocs', 'Blocks'),
@@ -1102,7 +1111,7 @@ export function Admin({ api, initial, demo = false }: { api: Api; initial: EtatA
             abonnement={abonnement} onOffres={peutAcheter ? (pour?: Fonction) => ouvrirOffres(pour) : undefined} ouvrirPortail={api.ouvrirPortail}
             onResilier={peutAcheter ? () => setOffres({ resilier: true }) : undefined} cles={api.cles} courts={api.courts}
             domainePerso={initial.domaines ? api.domaine : undefined} surDomaine={setDomainePerso}
-            pages={api.pages && initial.pages && (initial.pages.length > 1 || (initial.pagesMax ?? 1) > 1) ? { liste: initial.pages, max: initial.pagesMax ?? 1, api: api.pages } : undefined}
+            pages={pages}
             importer={importer} demande={demandeReglage} demandeLue={() => setDemandeReglage(null)} surSous={setSousReglage} />}
           {onglet === 'comptes' && api.comptes && <OngletComptes api={api.comptes} avatar={reglages.profil.avatar} />}
           </div>

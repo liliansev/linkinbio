@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import type { Api, Bloc, FournisseurListe, IntegrationListe, Liste, ListeFournisseur, Newsletter, TypeBloc, Webhook } from '../lib/types.ts';
-import { NEWSLETTERS, WEBHOOKS, estWebhook } from '../lib/types.ts';
+import { NEWSLETTERS, WEBHOOKS, estWebhook, sansSchema } from '../lib/types.ts';
 import { FONCTIONS } from '../lib/abonnement.ts';
 import type { Fonction } from '../lib/abonnement.ts';
 import type { SuiteAchat } from '../lib/achat.ts';
@@ -87,6 +87,26 @@ const OU_EST_LE_WEBHOOK: Record<Webhook, [string, string]> = {
   n8n: ['Dans n8n : un workflow qui commence par un nœud Webhook en POST, activé. Copie son adresse de production.', 'In n8n: an active workflow that starts with a POST Webhook node. Copy its production address.'],
 };
 
+/** La destination est inconnue tant que la liste n’a pas répondu. Ne jamais proposer de la remplacer à l’aveugle. */
+function useListe(api: ApiIntegrations, onListe?: (l: Liste) => void) {
+  const tr = choixLangue(useLangue());
+  const [liste, setListe] = useState<Liste | null>(null);
+  const [erreur, setErreur] = useState(false);
+  const recharger = useCallback(async () => {
+    setErreur(false);
+    try {
+      const l = await api.liste();
+      setListe(l);
+      onListe?.(l);
+    } catch { setListe(null); setErreur(true); }
+  }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void recharger(); }, [recharger]);
+  const etatListe = erreur ? (
+    <LigneLien nom={tr('Liste indisponible', 'List unavailable')} valeur={tr('Réessayer', 'Try again')} icone="nav-alerte" onClick={recharger} />
+  ) : !liste ? <Ligne nom={<span role="status">{tr('Chargement…', 'Loading…')}</span>} /> : null;
+  return { liste, erreur, recharger, etatListe };
+}
+
 export function OngletIntegrations({ api, blocs, sousOuverte, sousLue, raccourci, raccourciVu, onAjouter, onOuvrir, onOffres, onListe }: {
   api: ApiIntegrations;
   blocs: Bloc[];
@@ -106,12 +126,11 @@ export function OngletIntegrations({ api, blocs, sousOuverte, sousLue, raccourci
 }) {
   const langue = useLangue();
   const tr = choixLangue(langue);
-  const [liste, setListe] = useState<Liste | null>(null);
+  const { liste, erreur, recharger, etatListe } = useListe(api, onListe);
+  const [selection, setSelection] = useState<{ titre: string; blocs: Bloc[] } | null>(null);
   // Une seule sous-page, « Où vont tes inscrits » : le choix de l'outil, puis son branchement (25 octobre 2026).
   const [sous, setSous] = useState(() => !!sousOuverte);
   useEffect(() => { if (sousOuverte) sousLue?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const recharger = useCallback(() => api.liste().then(l => { setListe(l); onListe?.(l); }).catch(() => {}), [api]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { void recharger(); }, [recharger]);
   const droits = useDroits();
   const grand = useGrandEcran();
   // Ce qui a ouvert la sous-page reprend le focus quand on en revient.
@@ -131,12 +150,13 @@ export function OngletIntegrations({ api, blocs, sousOuverte, sousLue, raccourci
   }, [raccourci, sous]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const branche = liste?.integration ?? null;
+  const formulaires = blocs.filter(b => b.type === 'inscription');
   const formulaire = {
-    present: blocs.some(b => b.type === 'inscription'),
+    present: formulaires.length > 0,
     ajouter: () => onAjouter('inscription', 'liste'),
   };
 
-  const detail = sous && <ParcoursListe api={api} liste={liste} recharger={recharger} formulaire={formulaire} />;
+  const detail = sous && (etatListe || <ParcoursListe api={api} liste={liste} recharger={recharger} formulaire={formulaire} />);
   if (sous && !grand) return (
     <div className="adm-reglages">
       <SousPage nom={tr('Où vont tes inscrits', 'Where your subscribers go')} retour={() => setSous(false)} />
@@ -155,33 +175,74 @@ export function OngletIntegrations({ api, blocs, sousOuverte, sousLue, raccourci
   // Brancher demande l'offre de la liste ; une liste déjà branchée s'ouvre toujours, pour la débrancher.
   const libre = droits.listeEmail || !!branche;
 
+  const exemples = {
+    preuve: 'Google, Trustpilot, Malt', reservation: tr('Calendly, Google Agenda, Cal.com', 'Calendly, Google Calendar, Cal.com'),
+    soutien: 'PayPal, Ko-fi, Patreon', produit: 'Stripe, Shopify, Etsy',
+  };
+  const choisirBloc = (titre: string, liste: Bloc[]) => {
+    if (liste.length === 1) onOuvrir(liste[0]);
+    else setSelection({ titre, blocs: liste });
+  };
+  const nomFormulaire = tr('Formulaire d’inscription', 'Signup form');
+  const resume = (liste: Bloc[]) => {
+    const visibles = liste.filter(b => b.public).length;
+    if (liste.length > 1) {
+      const caches = liste.length - visibles;
+      return tr(`${liste.length} blocs`, `${liste.length} blocks`) + (caches ? tr(` · ${caches} masqué${caches > 1 ? 's' : ''}`, ` · ${caches} hidden`) : '');
+    }
+    return [visibles ? '' : tr('Masqué', 'Hidden'), liste[0].titre || sansSchema(liste[0].url) || tr('Modifier le bloc', 'Edit block')].filter(Boolean).join(' · ');
+  };
+  const compte = compteur(tr);
+  const inscrits = liste && !erreur && libre
+    ? <span className="ml-auto text-[13px] tabular-nums text-white/60">{compte(liste.total, 'inscrit', 'subscriber')}</span>
+    : undefined;
+
   return (
-    <div className="adm-reglages">
-      {/* Les huit newsletters et les trois automatisations tiennent dans une seule ligne, qui ouvre leur choix (25 octobre 2026,
-          demandé par Lilian : « la liste peut être longue »). Branchée, elle dit où partent les inscrits, avec le logo de l'outil. */}
-      <Groupe titre={tr('Ta liste e-mail', 'Your email list')} apres={libre ? undefined : <Etiquette fonction="listeEmail" />}>
-        <LigneLien id="integration-liste" courant={sous}
-          avant={branche ? <Logo nom={LOGOS_OUTILS[branche.fournisseur]} className="w-5" /> : <span className="flex w-5 shrink-0 justify-center"><Icone nom="bloc-inscription" taille={20} /></span>}
-          nom={tr('Où vont tes inscrits', 'Where your subscribers go')}
-          valeur={branche ? <><strong>{NOMS_FOURNISSEURS[branche.fournisseur]}</strong>{branche.nom && !estWebhook(branche.fournisseur) ? ` · ${branche.nom}` : ''}</> : liste ? tr('Gardés chez Hopla', 'Kept at Hopla') : undefined}
-          apres={branche || !libre ? undefined : <span className="flex shrink-0 items-center gap-2.5">{(['brevo', 'mailchimp', 'mailcheap'] as const).map((l, i) => <Logo key={l} nom={LOGOS_OUTILS[l]} taille={16} className={i === 2 ? 'max-[379px]:hidden' : ''} />)}</span>}
+    <div className="adm-reglages adm-outils">
+      <Groupe titre={tr('Ta liste e-mail', 'Your email list')} apres={libre ? inscrits : <Etiquette fonction="listeEmail" />}>
+        {etatListe || <LigneLien id="integration-liste" courant={sous}
+          avant={branche ? <Logo nom={LOGOS_OUTILS[branche.fournisseur]} taille={22} className="w-6" /> : <span className="flex w-6 shrink-0 justify-center"><Icone nom="bloc-inscription" taille={20} /></span>}
+          nom={branche ? NOMS_FOURNISSEURS[branche.fournisseur] : tr('Où vont tes inscrits', 'Where your subscribers go')}
+          valeur={branche
+            ? (!estWebhook(branche.fournisseur) && branche.nom ? branche.nom : tr('Destination des inscrits', 'Subscriber destination'))
+            : tr('Chez Hopla · Choisir un outil', 'At Hopla · Choose a tool')}
+          apres={branche && liste?.enAttente
+            ? <span className="shrink-0 text-[13px] font-medium text-amber-200">{tr(`${liste.enAttente} en attente`, `${liste.enAttente} pending`)}</span>
+            : branche ? <span className="adm-connecte"><Icone nom="ui-ok" taille={15} />{tr('Relié', 'Linked')}</span> : undefined}
           onClick={libre ? ouvrir : onOffres ? () => onOffres('listeEmail') : undefined}
-          label={libre ? undefined : tr(`Ta liste e-mail, avec Hopla ${offreDe('listeEmail')} : voir les offres`, `Your email list, with Hopla ${offreDe('listeEmail')}: see the plans`)} />
+          label={libre ? undefined : tr(`Ta liste e-mail, avec Hopla ${offreDe('listeEmail')} : voir les offres`, `Your email list, with Hopla ${offreDe('listeEmail')}: see the plans`)} />}
+        {(formulaire.present || droits.listeEmail) && (
+          <LigneLien id="raccourci-inscription" avant={<span className="flex w-6 shrink-0 justify-center"><Icone nom="nav-courriel" taille={20} /></span>} nom={nomFormulaire}
+            valeur={formulaire.present ? resume(formulaires) : tr('Ajouter à ma page', 'Add to my page')}
+            onClick={() => formulaire.present ? choisirBloc(nomFormulaire, formulaires) : onAjouter('inscription', null)} />
+        )}
       </Groupe>
       <Groupe titre={tr('Sur ta page', 'On your page')} apres={offreRaccourcis ? <Etiquette fonction={offreRaccourcis} /> : undefined}>
         {raccourcis.map(({ r, t, presents, libre }) => (
           <LigneLien key={r.type} id={`raccourci-${r.type}`}
-            avant={<span className="flex w-5 shrink-0 justify-center"><Icone nom={t.picto} taille={20} /></span>} nom={t.nom}
-            // « Ajouté », pas « Sur ta page » : c'est déjà le titre du groupe.
-            valeur={presents.length ? (presents.length > 1 ? tr(`${presents.length} ajoutés`, `${presents.length} added`) : tr('Ajouté', 'Added')) : undefined}
+            avant={<span className="flex w-6 shrink-0 justify-center"><Icone nom={t.picto} taille={20} /></span>} nom={t.nom}
+            valeur={presents.length ? resume(presents) : exemples[r.type]}
             apres={libre || offreRaccourcis
               ? <span className="flex shrink-0 items-center gap-2.5">{r.logos.map((l, i) => <Logo key={l} nom={l} taille={16} className={i === 2 ? 'max-[379px]:hidden' : ''} />)}</span>
               : <Etiquette fonction={t.fonction!} />}
             // Pris, le bloc se pose au retour de l'achat : « Ajouter un produit ».
-            onClick={libre ? () => (presents.length ? onOuvrir(presents[0]) : onAjouter(r.type, null)) : onOffres ? () => onOffres(t.fonction, r.type === 'preuve' ? undefined : { type: r.type }) : undefined}
+            onClick={libre ? () => (presents.length ? choisirBloc(t.nom, presents) : onAjouter(r.type, null)) : onOffres ? () => onOffres(t.fonction, r.type === 'preuve' ? undefined : { type: r.type }) : undefined}
             label={libre ? undefined : tr(`${t.nom}, avec Hopla ${offreDe(t.fonction!)} : voir les offres`, `${t.nom}, with Hopla ${offreDe(t.fonction!)}: see the plans`)} />
         ))}
       </Groupe>
+      {selection && (
+        <Feuille petite ouverte titre={selection.titre} onFermer={() => setSelection(null)}>
+          {fermer => (
+            <Groupe titre={tr('Bloc à modifier', 'Block to edit')}>
+              {selection.blocs.map((b, i) => (
+                <LigneLien key={b.id} nom={b.titre || sansSchema(b.url) || tr(`Bloc ${i + 1}`, `Block ${i + 1}`)}
+                  valeur={[b.public ? '' : tr('Masqué', 'Hidden'), b.titre && sansSchema(b.url)].filter(Boolean).join(' · ')}
+                  onClick={() => fermer(() => { setSelection(null); onOuvrir(b); })} />
+              ))}
+            </Groupe>
+          )}
+        </Feuille>
+      )}
       {sous && (
         <PanneauDetail titre={tr('Où vont tes inscrits', 'Where your subscribers go')} fermer={() => setSous(false)}>
           <div className="adm-reglages">{detail}</div>
@@ -614,14 +675,12 @@ export function DestinationListe() {
  */
 export function FenetreListe({ api, onFermer, onListe }: { api: ApiIntegrations; onFermer: () => void; onListe?: (l: Liste) => void }) {
   const tr = choixLangue(useLangue());
-  const [liste, setListe] = useState<Liste | null>(null);
+  const { liste, recharger, etatListe } = useListe(api, onListe);
   const [fait, setFait] = useState(false);
-  const recharger = useCallback(() => api.liste().then(l => { setListe(l); onListe?.(l); }).catch(() => {}), [api]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { void recharger(); }, [recharger]);
   const branche = liste?.integration ?? null;
   return (
     <Feuille ouverte titre={fait && branche ? tr('C’est branché', 'It’s connected') : tr('Où vont tes inscrits ?', 'Where do your subscribers go?')} onFermer={onFermer}>
-      {fermer => (fait && branche && liste ? <Bravo liste={liste} api={api} recharger={recharger} fermer={() => fermer()} /> : (
+      {fermer => etatListe || (fait && branche && liste ? <Bravo liste={liste} api={api} recharger={recharger} fermer={() => fermer()} /> : (
         <div className="adm-parcours flex flex-col gap-4">
           <ParcoursListe api={api} liste={liste} recharger={recharger} formulaire={{ present: true, ajouter: () => {} }} onBranche={() => setFait(true)} onFin={() => fermer()} />
         </div>

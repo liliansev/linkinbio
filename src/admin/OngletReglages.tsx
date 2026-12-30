@@ -21,21 +21,17 @@ import { Icone } from '../components/Icone.tsx';
 import { ApiEtMcp } from './ApiEtMcp.tsx';
 import { LiensCourts } from './LiensCourts.tsx';
 
-/*
- * Réglages sur une seule page (direction B, 20 octobre 2026) : trois groupes,
- * Page, Compte et Abonnement, une ligne par réglage, le libellé à gauche, le
- * contrôle à droite. Rien ne se cache dans un tiroir : ce qui demande plus
- * qu'un geste (l'aperçu dans Google, supprimer son compte) s'ouvre dans une
- * fenêtre, les offres aussi, par-dessus ; « Gérer mon abonnement » est une
- * sous-page, avec le fil « Réglages / Mon abonnement » dans l'en-tête (au
- * bureau, à droite, dans `PanneauDetail`). Les factures se lisent d'un
- * toucher, chez Creem, pour tout compte qui a payé.
- */
+// Une destination unique pour la barre latérale, la recherche et les rubriques tactiles.
+// La recherche mène à un interrupteur sans en modifier la valeur.
+type Rubrique = 'page' | 'partage' | 'compte' | 'offre';
+const RUBRIQUE = {
+  pages: 'page', langue: 'page', apps: 'page', utm: 'page', redirection: 'page', importer: 'page', apercu: 'page',
+  partage: 'partage', adresse: 'partage', domaine: 'partage', qr: 'partage', courts: 'partage',
+  resume: 'compte', donnees: 'compte', api: 'compte', abonnement: 'offre',
+} satisfies Record<string, Rubrique>;
+export type SousReglage = keyof typeof RUBRIQUE;
 
 const dateLongue = (ms: number, langue: Langue = 'fr') => new Date(ms).toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
-
-/** Ce que la barre latérale et la palette ouvrent droit dans Réglages (10 novembre 2026). */
-export type SousReglage = 'abonnement' | 'api' | 'courts' | 'domaine' | 'qr' | 'importer' | 'apercu' | 'redirection';
 
 export function OngletReglages({ reglages, compte, onChange, onDeconnexion, urlExport, supprimerMonCompte, abonnement, onOffres, ouvrirPortail, onResilier, cles, courts, importer, domainePerso, surDomaine, pages, demande, demandeLue, surSous }: {
   /** Une sous-page ou une fenêtre demandée d'ailleurs (barre latérale, palette), ouverte une fois. */
@@ -69,6 +65,9 @@ export function OngletReglages({ reglages, compte, onChange, onDeconnexion, urlE
   // La page vit sur hopla.page ; on partage son nom court s'il en a choisi un.
   const adresse = urlPage(compte);
   const partage = adressePartage(compte, reglages.domaine);
+  const [rubrique, setRubrique] = useState<Rubrique>('page');
+  const [pagesVisibles, setPagesVisibles] = useState(false);
+  const [cible, setCible] = useState<SousReglage | null>(null);
   const [sous, setSous] = useState<'abonnement' | 'api' | 'courts' | 'domaine' | null>(null);
   const [fenetre, setFenetre] = useState<'apercu' | 'supprimer' | 'redirection' | 'domaine' | 'importer' | 'qr' | null>(null);
   const [portail, setPortail] = useState<'' | 'ouverture' | string>('');
@@ -76,18 +75,47 @@ export function OngletReglages({ reglages, compte, onChange, onDeconnexion, urlE
   const ouvreur = useRef('');
   const grand = useGrandEcran();
   const ouvrirSous = (id: string, quoi: 'abonnement' | 'api' | 'courts' | 'domaine' = 'abonnement') => () => { ouvreur.current = id; setSous(quoi); if (!grand) scrollTo({ top: 0 }); };
+  function changerRubrique(r: Rubrique) {
+    ouvreur.current = '';
+    setCible(null);
+    setSous(null);
+    setRubrique(r);
+    scrollTo({ top: 0 });
+  }
   useEffect(() => {
     if (!demande) return;
     if (demande === 'aucune') { setSous(null); setFenetre(null); }
-    else if (demande === 'qr' || demande === 'importer' || demande === 'apercu' || demande === 'redirection') { setSous(null); setFenetre(demande); }
-    else { setFenetre(null); setSous(demande); }
+    else {
+      changerRubrique(RUBRIQUE[demande]);
+      setFenetre(null);
+      switch (demande) {
+        case 'pages': setPagesVisibles(true); setCible('pages'); break;
+        case 'adresse': setFenetre('domaine'); break;
+        case 'qr': case 'importer': case 'apercu': case 'redirection': setFenetre(demande); break;
+        case 'api': case 'abonnement': case 'courts': case 'domaine':
+          ouvreur.current = 'reglage-' + demande;
+          setSous(demande);
+          break;
+        default: setCible(demande);
+      }
+    }
     demandeLue?.();
   }, [demande]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!cible) return;
+    const ligne = document.getElementById('reglage-' + cible);
+    const controle = ligne?.matches('button') ? ligne : ligne?.querySelector<HTMLElement>('button:not([tabindex="-1"]), a');
+    controle?.focus({ preventScroll: true });
+    ligne?.scrollIntoView({ block: 'center' });
+    setCible(null);
+  }, [cible]);
   useEffect(() => { surSous?.(sous ?? (fenetre === 'qr' || fenetre === 'importer' ? fenetre : null)); }, [sous, fenetre]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => surSous?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (sous || !ouvreur.current) return;
-    document.getElementById(ouvreur.current)?.focus({ preventScroll: true });
+    const bouton = document.getElementById(ouvreur.current);
+    bouton?.focus({ preventScroll: true });
+    bouton?.scrollIntoView({ block: 'nearest' });
     ouvreur.current = '';
   }, [sous]);
 
@@ -145,88 +173,131 @@ export function OngletReglages({ reglages, compte, onChange, onDeconnexion, urlE
   const titreSeo = reglages.seo.titre || reglages.profil.nom;
   const descriptionSeo = reglages.seo.description || reglages.profil.bio;
 
+  const identite = (
+    <>
+      {reglages.profil.avatar && <img src={reglages.profil.avatar} alt="" className="size-10 shrink-0 rounded-full object-cover" />}
+      <span className="min-w-0 flex-1">
+        <strong className="block truncate" translate="no">{reglages.profil.nom || compte.pseudo}</strong>
+        {pages
+          ? <span className="flex items-center gap-1 text-[13px] text-bleu">{l('Mes pages', 'My pages')} · {pages.liste.length}/{pages.max}<Icone nom="ui-chevron" taille={14} className={pagesVisibles ? 'rotate-180' : ''} /></span>
+          : <span className="block truncate text-[13px] text-white/60" translate="no">{sansSchema(partage)}</span>}
+      </span>
+    </>
+  );
+  const rubriques: { id: Rubrique; nom: string }[] = [
+    { id: 'page', nom: 'Page' }, { id: 'partage', nom: l('Partage', 'Sharing') }, { id: 'compte', nom: l('Compte', 'Account') },
+  ];
+  if (offres) rubriques.push({ id: 'offre', nom: l('Offre', 'Plan') });
+
   return (
-    <div className="adm-reglages">
-      {pages && <MesPages pages={pages.liste} max={pages.max} api={pages.api} />}
-      <Groupe titre={l('Partager', 'Share')}>
-        <Ligne icone="nav-page" className="adm-hors-bureau" nom={l('Mon lien', 'My link')} valeur={<span translate="no">{sansSchema(partage)}</span>}>
-          <BoutonCopier texte={partage} label={l('Copier l’adresse de ta page', 'Copy your page’s address')} onCopie={noterPartage} />
-        </Ligne>
-        {/* Sur son propre nom de domaine, il n'y a plus de nom court à choisir. */}
-        {!compte.domaine && <LigneLien icone="nav-domaine" nom={l('Domaine', 'Domain')} valeur={<span translate="no">{reglages.domaine || sansSchema(adresse).split('/')[0]}</span>}
-          onClick={() => setFenetre('domaine')} label={l('Choisir le nom de domaine de mon adresse', 'Choose the domain of my address')} />}
-        {domainePerso && <LigneLien id="reglage-domaine" icone="nav-domaine" nom={l('Mon nom de domaine', 'My domain')} valeur={compte.domaine ? <span translate="no">{compte.domaine}</span> : undefined}
-          courant={sous === 'domaine'} onClick={ouvrirSous('reglage-domaine', 'domaine')} />}
-        {courts && <LigneLien id="reglage-courts" icone="nav-courts" nom={l('Liens courts', 'Short links')}
-          courant={sous === 'courts'} onClick={ouvrirSous('reglage-courts', 'courts')} />}
-        <LigneLien id="reglage-qr" icone="nav-qr" nom="QR code" onClick={() => setFenetre('qr')}
-          label={l('Régler et télécharger mon QR code', 'Customize and download my QR code')} />
-      </Groupe>
+    <div className="adm-reglages adm-preferences">
+      <div className="adm-rubriques">
+        <Segments souple label={l('Rubrique des réglages', 'Settings category')} options={rubriques} valeur={rubrique} onChange={changerRubrique} />
+      </div>
+      {rubrique === 'page' && (
+        <>
+          <div className="adm-identite">
+            {pages ? (
+              <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left" id="reglage-pages"
+                aria-expanded={pagesVisibles} onClick={() => setPagesVisibles(v => !v)}>{identite}</button>
+            ) : identite}
+            <BoutonCopier compact texte={partage} label={l('Copier l’adresse de ta page', 'Copy your page’s address')} onCopie={noterPartage} />
+            <button type="button" className={classeBouton.icone} onClick={() => setFenetre('qr')} aria-haspopup="dialog" aria-label={l('Mon QR code', 'My QR code')}>
+              <Icone nom="nav-qr" taille={20} />
+            </button>
+          </div>
+          {pages && pagesVisibles && <MesPages pages={pages.liste} max={pages.max} api={pages.api} />}
+          <Groupe titre={l('Préférences', 'Preferences')}>
+            <Ligne id="reglage-langue" icone="nav-langue" nom={l('Langue', 'Language')}>
+              <Segments label="Langue · Language" valeur={reglages.langue} onChange={langue => onChange({ ...reglages, langue })}
+                options={[{ id: 'en', nom: 'English' }, { id: 'fr', nom: 'Français' }]} />
+            </Ligne>
+            <LigneLien icone="nav-seo" nom={l('Référencement et aperçu', 'SEO and link preview')} onClick={() => setFenetre('apercu')}
+              valeur={<span title={[titreSeo, descriptionSeo].filter(Boolean).join(' · ') || undefined}>{[titreSeo, descriptionSeo].filter(Boolean).join(' · ') || l('Rien pour l’instant', 'Nothing yet')}</span>} />
+            {importer && <LigneLien nom={l('Importer ma page', 'Import my page')} icone="nav-importer"
+              onClick={() => setFenetre('importer')} label={l('Importer ma page depuis Linktree, Beacons ou un autre service', 'Import my page from Linktree, Beacons or another service')} />}
+          </Groupe>
+          <Groupe titre={l('Liens et suivi', 'Links and tracking')}>
+            <LigneBascule id="reglage-apps" icone="nav-apps" nom={l('Ouvrir les liens dans leurs apps', 'Open links in their apps')} valeur={l('Instagram, YouTube, Spotify…', 'Instagram, YouTube, Spotify…')} actif={reglages.ouvrirApps} changer={v => onChange({ ...reglages, ouvrirApps: v })} />
+            {/* Starter : sans l'offre, pas d'interrupteur qui ne ferait rien, son nom et le chemin vers les offres. */}
+            {utm
+              ? <LigneBascule id="reglage-utm" icone="nav-utm" nom={l('Suivi UTM', 'UTM tracking')} valeur={l('Identifier les visites depuis Hopla', 'Identify visits from Hopla')} actif={reglages.utm} changer={v => onChange({ ...reglages, utm: v })} />
+              : <LigneLien id="reglage-utm" icone="nav-utm" nom={l('Suivi UTM', 'UTM tracking')} apres={<Etiquette fonction="utm" />} onClick={offres ? () => onOffres?.('utm') : undefined}
+                  label={offres ? l('Suivi UTM sur mes liens, avec Starter : voir les offres', 'UTM tracking on my links, with Starter: see plans') : undefined} />}
+            {rediriger ? (
+              <LigneLien icone="nav-redirection" nom={l('Redirection', 'Redirect')} onClick={() => setFenetre('redirection')}
+                valeur={versAilleurs ? <span className="font-medium text-bleu">{resumeRedirection(versAilleurs, reglages.redirection.fin, true, langue)}</span> : l('Aucune', 'None')} />
+            ) : (
+              <LigneLien icone="nav-redirection" nom={l('Redirection', 'Redirect')} apres={<Etiquette fonction="redirection" />} onClick={offres ? () => onOffres?.('redirection') : undefined}
+                label={offres ? l('Redirection, avec Starter : voir les offres', 'Redirect, with Starter: see plans') : undefined} />
+            )}
+          </Groupe>
+        </>
+      )}
 
-      <Groupe titre={l('Page', 'Page')}>
-        {/* Coupée au bureau, la valeur se lit en entier au survol. */}
-        {/* Une ligne à chevron, comme les autres ouvertures de Réglages (critique série 2 : un bouton bordé faisait exception). */}
-        <LigneLien icone="nav-seo" nom={l('Référencement', 'SEO')} onClick={() => setFenetre('apercu')}
-          valeur={<span title={[titreSeo, descriptionSeo].filter(Boolean).join(' · ') || undefined}>{[titreSeo, descriptionSeo].filter(Boolean).join(' · ') || l('Rien pour l’instant', 'Nothing yet')}</span>} />
-        {/* Une langue pour le compte (8 novembre 2026) : les mots que Hopla pose sur la page (formulaires, compte à rebours,
-            pied) et tout le back office. L'anglais d'abord. Son nom se lit dans les deux langues, pour qui s'y est perdu. */}
-        <Ligne icone="nav-langue" nom="Langue · Language">
-          <Segments label="Langue · Language" valeur={reglages.langue} onChange={langue => onChange({ ...reglages, langue })}
-            options={[{ id: 'en', nom: 'English' }, { id: 'fr', nom: 'Français' }]} />
-        </Ligne>
-        <LigneBascule icone="nav-partager" nom={l('Bouton Partager sur ma page', 'Share button on my page')} actif={reglages.partage} changer={v => onChange({ ...reglages, partage: v })} />
-        <LigneBascule icone="nav-apps" nom={l('Ouvrir les liens dans leurs apps', 'Open links in their apps')} valeur={l('Instagram, YouTube, Spotify…', 'Instagram, YouTube, Spotify…')} actif={reglages.ouvrirApps} changer={v => onChange({ ...reglages, ouvrirApps: v })} />
-        {/* Starter : sans l'offre, pas d'interrupteur qui ne ferait rien, son nom et le chemin vers les offres. */}
-        {utm
-          ? <LigneBascule icone="nav-utm" nom={l('Suivi UTM sur mes liens', 'UTM tracking on my links')} valeur="utm_source=hopla" actif={reglages.utm} changer={v => onChange({ ...reglages, utm: v })} />
-          : <LigneLien icone="nav-utm" nom={l('Suivi UTM sur mes liens', 'UTM tracking on my links')} apres={<Etiquette fonction="utm" />} onClick={offres ? () => onOffres?.('utm') : undefined}
-              label={offres ? l('Suivi UTM sur mes liens, avec Starter : voir les offres', 'UTM tracking on my links, with Starter: see plans') : undefined} />}
-        {rediriger ? (
-          <Ligne icone="nav-redirection" nom={l('Redirection', 'Redirect')} valeur={versAilleurs ? <span className="font-medium text-bleu">{resumeRedirection(versAilleurs, reglages.redirection.fin, true, langue)}</span> : l('Aucune', 'None')}>
-            <BoutonSecondaire onClick={() => setFenetre('redirection')} aria-haspopup="dialog" aria-label={versAilleurs ? l('Modifier la redirection', 'Edit the redirect') : l('Rediriger ma page', 'Redirect my page')}>{versAilleurs ? l('Modifier', 'Edit') : l('Rediriger', 'Redirect')}</BoutonSecondaire>
-          </Ligne>
-        ) : (
-          <LigneLien icone="nav-redirection" nom={l('Redirection', 'Redirect')} apres={<Etiquette fonction="redirection" />} onClick={offres ? () => onOffres?.('redirection') : undefined}
-            label={offres ? l('Redirection, avec Starter : voir les offres', 'Redirect, with Starter: see plans') : undefined} />
-        )}
-        {importer && <LigneLien nom={l('Importer ma page', 'Import my page')} icone="nav-importer"
-          onClick={() => setFenetre('importer')} label={l('Importer ma page depuis Linktree, Beacons ou un autre service', 'Import my page from Linktree, Beacons or another service')} />}
-      </Groupe>
+      {rubrique === 'partage' && (
+        <>
+          <Groupe titre={l('Adresse publique', 'Public address')}>
+            <Ligne icone="nav-page" nom={l('Mon lien', 'My link')} valeur={<span translate="no">{sansSchema(partage)}</span>}>
+              <BoutonCopier texte={partage} label={l('Copier l’adresse de ta page', 'Copy your page’s address')} onCopie={noterPartage} />
+            </Ligne>
+            {/* Sur son propre nom de domaine, il n'y a plus de nom court à choisir. */}
+            {!compte.domaine && <LigneLien icone="nav-domaine" nom={l('Domaine de partage', 'Sharing domain')} valeur={<span translate="no">{reglages.domaine || sansSchema(adresse).split('/')[0]}</span>}
+              onClick={() => setFenetre('domaine')} label={l('Choisir le nom de domaine de mon adresse', 'Choose the domain of my address')} />}
+            {domainePerso && <LigneLien id="reglage-domaine" icone="nav-domaine" nom={l('Domaine personnalisé', 'Custom domain')} valeur={compte.domaine ? <span translate="no">{compte.domaine}</span> : l('Utiliser mon propre domaine', 'Use my own domain')}
+              courant={sous === 'domaine'} onClick={ouvrirSous('reglage-domaine', 'domaine')} />}
+          </Groupe>
+          <Groupe titre={l('Outils de partage', 'Sharing tools')}>
+            {courts && <LigneLien id="reglage-courts" icone="nav-courts" nom={l('Liens courts', 'Short links')} valeur={l('Créer une adresse et suivre ses clics', 'Create a link and track its clicks')}
+              courant={sous === 'courts'} onClick={ouvrirSous('reglage-courts', 'courts')} />}
+            <LigneLien id="reglage-qr" icone="nav-qr" nom="QR code" valeur={l('Personnaliser et télécharger', 'Customize and download')} onClick={() => setFenetre('qr')}
+              label={l('Régler et télécharger mon QR code', 'Customize and download my QR code')} />
+            <LigneBascule id="reglage-partage" icone="nav-partager" nom={l('Bouton Partager sur ma page', 'Share button on my page')} actif={reglages.partage} changer={v => onChange({ ...reglages, partage: v })} />
+          </Groupe>
+        </>
+      )}
 
-      <Groupe titre={l('Compte', 'Account')}>
-        {compte.email && <Ligne icone="nav-courriel" nom={l('Adresse de connexion', 'Sign-in email')} valeur={compte.email} />}
-        {stats
-          ? <LigneBascule icone="nav-resume" nom={l('Mes stats par e-mail chaque lundi', 'My analytics by email every Monday')} actif={reglages.resumeHebdo} changer={v => onChange({ ...reglages, resumeHebdo: v })} />
-          // Réservée : pas d'interrupteur qui ne ferait rien, l'offre qui la débloque à la place, et le chemin vers les offres.
-          : <LigneLien icone="nav-resume" nom={l('Mes stats par e-mail chaque lundi', 'My analytics by email every Monday')} apres={<Etiquette fonction="stats" />} onClick={offres ? () => onOffres?.('stats') : undefined}
-              label={offres ? l('Mes stats par e-mail chaque lundi, avec Starter : voir les offres', 'My analytics by email every Monday, with Starter: see plans') : undefined} />}
-        <Ligne icone="nav-donnees" nom={l('Mes données', 'My data')} valeur={urlExport ? undefined : l('Pas dans l’aperçu', 'Not in the preview')}>
-          {urlExport && <a href={urlExport} download className={classeBouton.secondaire} aria-label={l('Télécharger mes données', 'Download my data')}>{l('Télécharger', 'Download')}</a>}
-        </Ligne>
-        {/* L'API et le serveur MCP (28 octobre 2026) : la sous-page s'ouvre aussi sans Pro, pour révoquer une clé déjà créée. Au bureau, la barre latérale y mène. */}
-        <LigneLien id="reglage-api" icone="nav-api" nom={l('API et MCP', 'API and MCP')} apres={avecApi ? undefined : <Etiquette fonction="api" />}
-          courant={sous === 'api'} onClick={ouvrirSous('reglage-api', 'api')} />
-        {/* L'aide et les textes légaux, repliés dans un menu (11 novembre 2026, demandé par Lilian : « condense dans des menus »). */}
-        <Menu label={l('Aide et mentions légales', 'Help and legal')} aligne="droite" haut className="adm-ligne adm-ligne-lien w-full" elements={[
-          { nom: l('Écrire à Hopla', 'Write to Hopla'), icone: 'nav-courriel', action: () => { location.href = `mailto:${CONTACT_LEGAL}?subject=${encodeURIComponent(l('Hopla : une question', 'Hopla: a question'))}`; } },
-          { nom: l('Conditions d’utilisation', 'Terms of use'), icone: 'nav-legal', action: () => { open(l('/legal/cgu', '/legal/terms'), '_blank', 'noopener'); } },
-          { nom: l('Confidentialité', 'Privacy'), icone: 'nav-legal', action: () => { open(l('/legal/confidentialite', '/legal/privacy'), '_blank', 'noopener'); } },
-          { nom: l('Accord de traitement', 'Data processing agreement'), icone: 'nav-legal', action: () => { open(l('/legal/traitement-des-donnees', '/legal/data-processing'), '_blank', 'noopener'); } },
-          ...(LIEN_SOURCE ? [{ nom: l('Code source', 'Source code'), icone: 'nav-source', action: () => { open(LIEN_SOURCE!, '_blank', 'noopener'); } }] : []),
-        ]}>
-          <IconeLigne nom="nav-aide" />
-          <span className="adm-ligne-texte"><span className="adm-ligne-nom">{l('Aide et mentions légales', 'Help and legal')}</span></span>
-          <Icone nom="nav-chevron" taille={14} className="shrink-0 rotate-90 text-[#6b6b65] bureau:-mr-1" />
-        </Menu>
-        {/* Le compte principal ne se supprime pas. */}
-        {!compte.principal && (
-          <Ligne icone="nav-supprimer" nom={pageEnPlus ? l('Supprimer cette page', 'Delete this page') : l('Supprimer mon compte', 'Delete my account')}>
-            <BoutonSecondaire onClick={() => setFenetre('supprimer')} aria-haspopup="dialog" className="!text-red-300">{l('Supprimer', 'Delete')}</BoutonSecondaire>
-          </Ligne>
-        )}
-      </Groupe>
+      {rubrique === 'compte' && (
+        <>
+          <Groupe titre={l('Informations et notifications', 'Details and notifications')}>
+            {compte.email && <Ligne icone="nav-courriel" nom={l('Adresse de connexion', 'Sign-in email')} valeur={compte.email} />}
+            {stats
+              ? <LigneBascule id="reglage-resume" icone="nav-resume" nom={l('Résumé du lundi', 'Monday digest')} valeur={l('Recevoir mes statistiques par e-mail', 'Get my analytics by email')} actif={reglages.resumeHebdo} changer={v => onChange({ ...reglages, resumeHebdo: v })} />
+              // Réservée : pas d'interrupteur qui ne ferait rien, l'offre qui la débloque à la place, et le chemin vers les offres.
+              : <LigneLien id="reglage-resume" icone="nav-resume" nom={l('Résumé du lundi', 'Monday digest')} apres={<Etiquette fonction="stats" />} onClick={offres ? () => onOffres?.('stats') : undefined}
+                  label={offres ? l('Mes stats par e-mail chaque lundi, avec Starter : voir les offres', 'My analytics by email every Monday, with Starter: see plans') : undefined} />}
+            <Ligne id="reglage-donnees" icone="nav-donnees" nom={l('Mes données', 'My data')} valeur={urlExport ? undefined : l('Pas dans l’aperçu', 'Not in the preview')}>
+              {urlExport && <a href={urlExport} download className={classeBouton.secondaire} aria-label={l('Télécharger mes données', 'Download my data')}>{l('Télécharger', 'Download')}</a>}
+            </Ligne>
+          </Groupe>
+          <Groupe titre={l('Accès et assistance', 'Access and support')}>
+            {/* L'API et le serveur MCP (28 octobre 2026) : la sous-page s'ouvre aussi sans Pro, pour révoquer une clé déjà créée. Au bureau, la barre latérale y mène. */}
+            <LigneLien id="reglage-api" icone="nav-api" nom={l('API et MCP', 'API and MCP')} valeur={l('Gérer mes clés d’accès', 'Manage my access keys')} apres={avecApi ? undefined : <Etiquette fonction="api" />}
+              courant={sous === 'api'} onClick={ouvrirSous('reglage-api', 'api')} />
+            {/* L'aide et les textes légaux, repliés dans un menu (11 novembre 2026, demandé par Lilian : « condense dans des menus »). */}
+            <Menu label={l('Aide et mentions légales', 'Help and legal')} aligne="droite" haut className="adm-ligne adm-ligne-lien w-full" elements={[
+              { nom: l('Écrire à Hopla', 'Write to Hopla'), icone: 'nav-courriel', action: () => { location.href = `mailto:${CONTACT_LEGAL}?subject=${encodeURIComponent(l('Hopla : une question', 'Hopla: a question'))}`; } },
+              { nom: l('Conditions d’utilisation', 'Terms of use'), icone: 'nav-legal', action: () => { open(l('/legal/cgu', '/legal/terms'), '_blank', 'noopener'); } },
+              { nom: l('Confidentialité', 'Privacy'), icone: 'nav-legal', action: () => { open(l('/legal/confidentialite', '/legal/privacy'), '_blank', 'noopener'); } },
+              { nom: l('Accord de traitement', 'Data processing agreement'), icone: 'nav-legal', action: () => { open(l('/legal/traitement-des-donnees', '/legal/data-processing'), '_blank', 'noopener'); } },
+              ...(LIEN_SOURCE ? [{ nom: l('Code source', 'Source code'), icone: 'nav-source', action: () => { open(LIEN_SOURCE!, '_blank', 'noopener'); } }] : []),
+            ]}>
+              <IconeLigne nom="nav-aide" />
+              <span className="adm-ligne-texte"><span className="adm-ligne-nom">{l('Aide et mentions légales', 'Help and legal')}</span></span>
+              <Icone nom="nav-chevron" taille={14} className="shrink-0 rotate-90 text-[#6b6b65] bureau:-mr-1" />
+            </Menu>
+          </Groupe>
+          <BoutonSecondaire onClick={onDeconnexion} className="w-full lg:hidden">{l('Me déconnecter', 'Sign out')}</BoutonSecondaire>
+          {!compte.principal && (
+            <button type="button" onClick={() => setFenetre('supprimer')} aria-haspopup="dialog"
+              className="min-h-11 self-start text-[14px] font-medium text-red-300 hover:underline">
+              {pageEnPlus ? l('Supprimer cette page', 'Delete this page') : l('Supprimer mon compte', 'Delete my account')}
+            </button>
+          )}
+        </>
+      )}
 
-      {offres && (
+      {offres && rubrique === 'offre' && (
         <Groupe titre={l('Abonnement', 'Subscription')}>
           <Ligne icone="nav-offre" nom={l('Offre', 'Plan')} valeur={<strong>{nomOffre(abonnement, langue)}</strong>}>
             {!resilie && <BoutonSecondaire onClick={() => onOffres?.()} aria-haspopup="dialog">{paye ? l('Changer d’offre', 'Change plan') : l('Voir les offres', 'See plans')}</BoutonSecondaire>}
@@ -275,9 +346,6 @@ export function OngletReglages({ reglages, compte, onChange, onDeconnexion, urlE
           <div className="adm-reglages"><ApiEtMcp api={cles} /></div>
         </PanneauDetail>
       )}
-      {/* Au bureau, « Me déconnecter » est dans le menu du compte, en bas de la barre latérale. */}
-      <BoutonSecondaire onClick={onDeconnexion} className="w-full lg:hidden">{l('Me déconnecter', 'Sign out')}</BoutonSecondaire>
-
       <Feuille ouverte={fenetre === 'apercu'} onFermer={() => setFenetre(null)} titre={l('Aperçu dans Google et les réseaux', 'Preview in Google and on social media')}
         pied={fermer => <div className="flex justify-end"><BoutonPrincipal onClick={() => fermer()} className="w-full sm:w-auto">{l('Terminé', 'Done')}</BoutonPrincipal></div>}>
         <div className="flex flex-col gap-4">
@@ -415,7 +483,7 @@ export function ImporterPage({ importer, fermer }: { importer: (url: string) => 
     <form noValidate onSubmit={e => { e.preventDefault(); void lancer(); }} className="flex flex-col gap-4 pb-1">
       <p className="text-[14px] leading-snug text-white/75">{l('Liens, réseaux, nom, bio et photo. Rien n’est effacé.', 'Links, socials, name, bio and photo. Nothing is erased.')}</p>
       <Champ label={l('L’adresse de ta page', 'Your page’s address')} erreur={erreur || undefined}>
-        <input className={classeSaisie} type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={url} placeholder="linktr.ee/…"
+        <input className={classeSaisie} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={url} placeholder="linktr.ee/…"
           onChange={e => { setUrl(e.target.value); setErreur(''); }} autoFocus={focusAuto()} disabled={etat === 'lecture'} />
       </Champ>
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -444,8 +512,8 @@ function Redirection({ valeur, ici, poser, annuler }: { valeur: Reglages['redire
     // `noValidate` : « monsite.fr » se tape sans https://, Hopla le complète ; le navigateur, lui, le refuserait.
     <form noValidate onSubmit={e => { e.preventDefault(); valider(); }} className="flex flex-col gap-4 pb-1">
       <p className="text-[14px] leading-snug text-white/75">{l('Tes visiteurs partent tout de suite vers cette adresse, sans voir ta page.', 'Your visitors go straight to this address, without seeing your page.')}</p>
-      <Champ label={l('Adresse', 'Address')} erreur={erreur || undefined}>
-        <input className={classeSaisie} type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={url} placeholder={l('monsite.fr/lancement', 'mysite.com/launch')}
+      <Champ label={l('URL de destination', 'Destination URL')} erreur={erreur || undefined}>
+        <input className={classeSaisie} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={url} placeholder={l('monsite.fr/lancement', 'mysite.com/launch')}
           onChange={e => { setUrl(e.target.value); setErreur(''); }} autoFocus={focusAuto()} />
       </Champ>
       <Champ label={l('Jusqu’au (facultatif)', 'Until (optional)')} erreur={erreurFin || undefined} aide={fin ? undefined : l('Vide : jusqu’à ce que tu l’arrêtes.', 'Empty: until you stop it.')}>
